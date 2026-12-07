@@ -1,3 +1,10 @@
+# FDE 0.9.10-dev with official LSP4IJ 0.30.3 (2026-12-07)
+
+The workspace pairs the existing Factorio distribution with EmmyLua2 0.30.0-221
+and the official LSP4IJ release. IntelliJ’s debug adapter template chooser finds
+**EmmyLua Debug Adapter (Lua)** on IDEA 2026.2 and 2026.3.1.
+See the [installation guide](../README.md#install-and-configure).
+
 # FDE 0.9.10-dev — runtime geometry, colors and property types (2026-11-19)
 
 Toolkit revision `73d44dcd4d0d128a51947393c71c55c632806722` supplies the generated Factorio

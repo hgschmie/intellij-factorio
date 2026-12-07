@@ -129,9 +129,25 @@ or the historical `spike/ide/`; it copied LSP4IJ and reusable protocol/module
 inputs from those historical locations. Historical acceptance notes retain their
 original paths and describe the old layout.
 
+## LSP4IJ development dependency
+
+The workspace uses the official LSP4IJ 0.30.3 ZIP. Run
+`bash scripts/build-lsp4ij.sh` from the Factorio plugin checkout to prepare the
+release in `dev/plugins/lsp4ij`. The script verifies the ZIP against `lsp4ij.lock`,
+checks the plugin ID and version, and keeps the archive in
+`upstream/lsp4ij/build/distributions/`. Gradle checks the prepared dependency
+against the same lock. The EmmyLua2 packaging and routing-test scripts also use
+`dev/plugins/lsp4ij`.
+
+For a local source build, the lock specifies a source revision in place of the
+release URL. The preparation script checks that revision and requires a clean
+tracked source tree before building a missing archive.
+
+### Historical local builds
+
 The earlier LSP4IJ contributions are upstream: breakpoint removal (#1679), file-specific
 server selection/formatting (#1688), workspace diagnostics (#1703) and diagnostic
-cache notifications (#1704). The active dependency is `0.21.1-SNAPSHOT-15`,
+cache notifications (#1704). The October 21 dependency was `0.21.1-SNAPSHOT-15`,
 built from `work/factorio-build` at `f68b95ca`. It contains upstream/main
 `ef2b18c3`, UP-098's DAP executor routing fix, UP-104's signature-popup refresh
 fix, and local IDEA 262 build settings,
@@ -165,12 +181,3 @@ separate `pluginBuild` counter. Its checkout is
 `upstream/lsp4ij/build/checkouts/dap-executor-routing`; UP-104 is in
 `upstream/lsp4ij/build/checkouts/signature-help-overload-refresh`. FDE **0.9.3-dev** contains
 the native Lua profiling feature and is built against this dependency.
-
-Run `intellij-factorio/scripts/build-lsp4ij.sh` to prepare the pinned archive.
-For a local build, `lsp4ij.lock` records the version, source revision and SHA-256;
-the script requires that revision and a clean tracked source tree before building
-an absent archive. It also supports official archives pinned by URL and SHA-256.
-Both paths verify the hash, plugin ID and version before replacing
-`dev/plugins/lsp4ij`. Gradle checks its `artifact.lock` against the repository pin.
-Archives remain in `upstream/lsp4ij/build/distributions/`. Preparation does not
-change the regular IDE profile.

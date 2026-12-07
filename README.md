@@ -81,7 +81,7 @@ diagnostics and preserves module/severity/text filters and navigation.
 See [Factorio Problems](docs/PROBLEMS.md) for reporting coverage.
 
 Source-root ownership coordination with EmmyLua2 remains enabled. Use EmmyLua2
-`0.30.0-219` and LSP4IJ `0.30.0-SNAPSHOT-18`. Installable ZIPs are
+`0.30.0-221` and the official LSP4IJ `0.30.3` release. Installable ZIPs are
 collected in `../plugins/`.
 LuaLS is not supported.
 
@@ -117,11 +117,12 @@ Override these with `-PideaPath`, `-Plsp4ijPath` and `-PemmyPath`.
 `FMTK_IDEA_PATH` is also supported. To build the distribution for both IDE
 versions, set `-PideaPath` to the IntelliJ IDEA 2026.2 SDK.
 `./gradlew verifyIdeDependencies` checks
-prepared plugin source pins and the EmmyLua routing hook.
+the prepared LSP4IJ release pin, the analyzer revision and the EmmyLua routing hook.
 
 To prepare those dependencies, use `bash scripts/build-lsp4ij.sh` and the
-EmmyLua2 repository's `bash scripts/build-module-patch.sh`. The first verifies the pinned local LSP4IJ archive (or builds the pinned
-work checkout if it is absent); the second builds patched EmmyLua2 from source. `clean`, `help` and `tasks` do not need them.
+EmmyLua2 repository's `bash scripts/build-module-patch.sh`. The LSP4IJ script
+downloads the official release if needed and verifies its SHA-256 before extraction.
+The EmmyLua2 script builds the patched client from source. `clean`, `help` and `tasks` do not need them.
 
 The toolkit defaults to `../upstream/vscode-factoriomod-debug`; override it with
 `-PtoolkitPath`. Keep the accepted `work/intellij-toolkit` baseline checked out.
@@ -140,23 +141,19 @@ See [development layout](docs/DEVELOPMENT_LAYOUT.md) for all paths.
 ## Install and configure
 
 Install `../plugins/intellij-factorio-0.9.10-dev.zip`,
-`../plugins/IntelliJ-EmmyLua2-0.30.0-220.zip` and
-`../plugins/lsp4ij-0.30.0-SNAPSHOT-18.zip` using **Install Plugin from Disk**.
+`../plugins/IntelliJ-EmmyLua2-0.30.0-221.zip` and
+`../plugins/lsp4ij-0.30.3.zip` using **Install Plugin from Disk**, then restart IntelliJ.
 The custom analyzer is packaged for macOS arm64. See the
 [latest validation and retained release archives](docs/ACCEPTANCE.md).
 
-This LSP4IJ build adds workspace diagnostic pulls that are absent from the
-previous official nightly. Install it from disk and retain it while testing this
-feature; an automatic Marketplace update may replace it. Development builds use
-the exact source revision, version and checksum in `lsp4ij.lock`.
-The analyzer now schedules workspace diagnostics after edits (UP-045), replacing
-the old global refresh workaround. Patched3 also honors document matchers for
-workspace reports, keeping the generic EmmyLua server out of FDE mod diagnostics.
-Patched4 adds the cache notification hook used by the Factorio Problems tab.
-Patched5 refreshes upstream fixes and makes workspace matching asynchronous,
-isolates matcher failures, and clears removed providers' closed-file diagnostics.
-Build 6 also clears a provider’s closed-file diagnostics when routing stops
-matching that file. Its numeric counter replaces the long package suffix.
+LSP4IJ 0.30.3 includes the workspace diagnostic pulls and cache notifications used
+by the Factorio Problems tab. Development builds use the release specified in `lsp4ij.lock`.
+
+For standalone Lua programs that load `emmy_core`, LSP4IJ includes the
+**EmmyLua Debug Adapter (Lua)** template. Under **Settings → Build, Execution,
+Deployment → Debugger → Debug Adapter Protocol**, click **+**, then **Choose
+template…**. The supplied launch configuration connects to the program at
+`localhost:9966` by default. For game mods, use the **Factorio** run configuration.
 
 Choose **Factorio Mod** in New Project or New Module. This is a separate
 wizard entry alongside Lua. Enter the mod's name, title, author and target

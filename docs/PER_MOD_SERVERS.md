@@ -7,8 +7,8 @@ Adding/removing modules or disabling Factorio services invalidates the default
 server's scope; it restarts on demand with the new ownership snapshot. Existing
 per-file routing and per-mod locale/changelog services remain in place.
 
-Install EmmyLua2 **0.30.0-154-IDEA262-patched-modules** together with FDE
-**0.7.9-dev**. LSP4IJ workspace-diagnostics-patched3 remains the dependency.
+FDE **0.7.9-dev** originally shipped with EmmyLua2
+**0.30.0-154-IDEA262-patched-modules** and LSP4IJ workspace-diagnostics-patched3.
 EmmyLua2's optional API is on `feat/workspace-root-ownership` (UP-047), based on
 the pending file-routing contribution (UP-006/#60). No new PR has been opened.
 
@@ -27,13 +27,11 @@ that fixes short and named module imports.
 
 ## Dependencies and installation
 
-The current release uses LSP4IJ `0.21.1-SNAPSHOT-workspace-diagnostics-patched3`
-and EmmyLua2 `0.30.0-153-IDEA262-patched-modules`, which provides
+Use the versions in the [installation guide](../README.md#install-and-configure).
+EmmyLua2 provides
 `EmmyLuaServerProvider` and `EmmyLuaServerRouting`.
 The active EmmyLua2 branch is `work/patched-build`; see its `PATCHED_BUILD.md`.
 
-Install those ZIPs from each upstream repository's `build/distributions/` and
-`build/distributions/intellij-factorio-0.7.9-dev.zip`, then restart IDEA.
 The LSP4IJ breakpoint-removal fix is documented in
 [BREAKPOINT_REMOVAL.md](BREAKPOINT_REMOVAL.md). The formatting fix requires no
 analyzer changes; the analyzer remains pinned by `emmy-analyzer.lock`.

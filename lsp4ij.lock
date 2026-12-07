@@ -1,5 +1,5 @@
 {
-  "version": "0.30.0-SNAPSHOT-18",
-  "sourceRevision": "39f7b5cac7c8ea3d633a3dd9e83a87dbda045824",
-  "sha256": "a4da1b6c92ba08a1bce3ea2139070b23a036e6966da7501b957d9e48ef2aa8ac"
+  "version": "0.30.3",
+  "url": "https://github.com/redhat-developer/lsp4ij/releases/download/0.30.3/lsp4ij-0.30.3.zip",
+  "sha256": "751a26642c0ff74c5b1bb8f6a69d1aaaf54d011ef6482f46368e0ff6e78314ec"
 }

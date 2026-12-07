@@ -52,14 +52,8 @@ Generated/dependency files outside the owning module are filtered out.
 
 ## Dependencies and implementation
 
-Install FDE `intellij-factorio-0.8.6-dev.zip` and EmmyLua2 build168, then restart
-IntelliJ. Use the normal UP-045 variant. It includes the newer loop/guard fixes
-and the earlier unresolved-require fix for existing side-effect modules.
-Keep LSP4IJ `lsp4ij-0.21.1-SNAPSHOT-workspace-diagnostics-patched4.zip`.
-
-LSP4IJ's independent `feat/diagnostic-update-hook` branch provides a small generic
-`LSPDiagnosticFeature.diagnosticsUpdated` hook after diagnostic cache updates.
+Use the versions in the [installation guide](../README.md#install-and-configure).
+Official LSP4IJ 0.30.3 calls `LSPDiagnosticFeature.diagnosticsUpdated` after
+diagnostic cache updates. [Upstream contribution](https://github.com/redhat-developer/lsp4ij/pull/1704).
 FDE converts these snapshots into immutable presentation data, tracks each
-server session, and registers a native Problems-view tab. No polling, duplicate
-workspace diagnostic request loop, or analyzer patch is involved. Changes remain
-local; no upstream PR was opened for the hook.
+server session, and registers a native Problems-view tab.

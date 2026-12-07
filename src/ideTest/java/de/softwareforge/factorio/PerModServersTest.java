@@ -266,6 +266,8 @@ public class PerModServersTest extends HeavyPlatformTestCase {
         FactorioSettings.get(getProject()).serviceMode="ENABLED";
         assertEquals(FactorioModules.get(getProject()).errors().toString(),2,FactorioModules.get(getProject()).mods().size());
         manager.configure(List.of(one,two));
+        // Watch locale files in both mods while their editors are closed.
+        manager.startServices();
         String aid=EmmyLuaServerRouting.getServerId(getProject(),file(a.resolve("control.lua")));
         String bid=EmmyLuaServerRouting.getServerId(getProject(),file(b.resolve("control.lua")));
         assertNotSame(aid,bid); assertFalse(aid.equals(bid));
@@ -476,6 +478,8 @@ public class PerModServersTest extends HeavyPlatformTestCase {
             catch(Exception e) { throw new CompletionException(e); }
         }));
         PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+        // Keep the comparison servers active while the affected mod reloads.
+        manager.startServices();
         var other = server(manager.luaServer(baseline.resolve("control.lua")));
         var locale = server(manager.luaServer(baseline.resolve("control.lua")).replace(".lua.", ".locale."));
         eventually(() -> { try { return diagnostics(other, baseline.resolve("control.lua")).contains("undefined-global"); } catch (Exception e) { return false; } });
