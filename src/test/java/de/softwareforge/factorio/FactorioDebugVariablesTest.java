@@ -97,8 +97,12 @@ class FactorioDebugVariablesTest {
         assertEquals("[Lua helper.lua:5 *0x1234]",variable.getValue());
         assertEquals(42,variable.getVariablesReference());assertEquals("helper",variable.getEvaluateName());
         hidden.set(false);assertEquals(variable.getValue(),support.formatValue(variable));
+
+        String quotedText = "\"[table *0x1234]\"";
+        var stringVariable = variable("string", quotedText);
+        assertEquals(quotedText, support.formatValue(stringVariable));
         hidden.set(true);
-        assertEquals("[table *0x1234]",support.formatValue(variable("string","\"[table *0x1234]\"")));
+        assertEquals(quotedText, support.formatValue(stringVariable));
     }
 
     private static String preview(String type,String value) { return FactorioDebugVariables.preview(variable(type,value),true); }
