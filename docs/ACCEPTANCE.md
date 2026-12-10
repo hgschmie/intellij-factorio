@@ -1,3 +1,9 @@
+# FDE 0.9.11-dev (2026-12-09)
+
+Install `intellij-factorio-0.9.11-dev.zip` together with EmmyLua2 0.30.0-223
+and official LSP4IJ 0.30.3. The FDE development analyzer pin is `4917ce6c7`.
+The packaged Lua language-level test passed on IDEA 2026.2 and 2026.3.1.
+
 # FDE 0.9.10-dev with official LSP4IJ 0.30.3 (2026-12-07)
 
 The workspace pairs the existing Factorio distribution with EmmyLua2 0.30.0-221

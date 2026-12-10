@@ -1,7 +1,7 @@
 # Factorio Development Environment (FDE)
 
 Factorio mod development for IntelliJ IDEA, implemented in Java under
-`de.softwareforge.factorio`. Development release 0.9.10-dev supports IntelliJ IDEA
+`de.softwareforge.factorio`. Development release 0.9.11-dev supports IntelliJ IDEA
 2026.2 and 2026.3. The bundled Toolkit describes the geometry and colors the
 game returns and the coordinate and color forms it accepts. It also distinguishes
 reads from writes for GUI styles, research queues and tile filters.
@@ -81,7 +81,7 @@ diagnostics and preserves module/severity/text filters and navigation.
 See [Factorio Problems](docs/PROBLEMS.md) for reporting coverage.
 
 Source-root ownership coordination with EmmyLua2 remains enabled. Use EmmyLua2
-`0.30.0-221` and the official LSP4IJ `0.30.3` release. Installable ZIPs are
+`0.30.0-223` and the official LSP4IJ `0.30.3` release. Installable ZIPs are
 collected in `../plugins/`.
 LuaLS is not supported.
 
@@ -140,8 +140,8 @@ See [development layout](docs/DEVELOPMENT_LAYOUT.md) for all paths.
 
 ## Install and configure
 
-Install `../plugins/intellij-factorio-0.9.10-dev.zip`,
-`../plugins/IntelliJ-EmmyLua2-0.30.0-221.zip` and
+Install `../plugins/intellij-factorio-0.9.11-dev.zip`,
+`../plugins/IntelliJ-EmmyLua2-0.30.0-223.zip` and
 `../plugins/lsp4ij-0.30.3.zip` using **Install Plugin from Disk**, then restart IntelliJ.
 The custom analyzer is packaged for macOS arm64. See the
 [latest validation and retained release archives](docs/ACCEPTANCE.md).
