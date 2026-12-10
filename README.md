@@ -93,6 +93,12 @@ format. FDE is the IntelliJ integration. The Factorio logo is by Wube Software.
 
 ## Build
 
+Changes to installation, supported IDEs or platforms, and mod-author workflows
+also affect the public FDE guides. For a development build, record which guides
+need updating in the release handoff. For a public release, update the guides
+and downloads in the sibling `site/` checkout. See the
+[site maintenance guide](https://github.com/hgschmie/factorio-fde.github.io/blob/main/README.md).
+
 Use Gradle directly with JDK 25 on `JAVA_HOME` (or selected as your Gradle JVM):
 
 ```sh
