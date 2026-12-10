@@ -15,7 +15,7 @@ import org.jetbrains.annotations.NotNull;
 import javax.swing.JPanel;
 import java.awt.BorderLayout;
 
-/** One live, disposable console per toolkit operation. */
+/** One live, disposable console per FMTK operation. */
 final class FactorioOutput {
     private final ConsoleView console;
     private volatile ProgressIndicator indicator;
@@ -31,7 +31,7 @@ final class FactorioOutput {
         var panel = new JPanel(new BorderLayout());
         panel.add(console.getComponent(), BorderLayout.CENTER);
         var actions = new DefaultActionGroup();
-        actions.add(new DumbAwareAction("Stop", "Cancel this toolkit operation", com.intellij.icons.AllIcons.Actions.Suspend) {
+        actions.add(new DumbAwareAction("Stop", "Cancel this FMTK operation", com.intellij.icons.AllIcons.Actions.Suspend) {
             @Override public void actionPerformed(@NotNull AnActionEvent e) { output.cancel(); }
             @Override public void update(@NotNull AnActionEvent e) { e.getPresentation().setEnabled(!output.finished && output.indicator != null); }
             @Override public @NotNull ActionUpdateThread getActionUpdateThread() { return ActionUpdateThread.BGT; }

@@ -15,7 +15,7 @@ Different categories and versions remain separate scopes. The prior branch and
 commits are archived; the rejected upstream proposal remains recorded as such.
 The maintained fix branch now contributes only corrected regression coverage.
 
-FDE0.9.7-dev bundles the corrected toolkit. EmmyLua2 0.30.0-213 and LSP4IJ
+FDE0.9.7-dev bundles the corrected FMTK. EmmyLua2 0.30.0-213 and LSP4IJ
 0.30.0-SNAPSHOT-18 are unchanged. Exact build and packaged-CLI results are in
 `../../memory/findings/F-20261102-up100-game-changelog/`.
 
@@ -44,7 +44,7 @@ The unchanged, frozen LTN changelog now has zero diagnostics.
 
 Build and packaged-server validation are recorded in
 [the delivery receipt](../../upstream/memory/CHANGELOG_DUPLICATE_INVESTIGATION_2026-10-21.md).
-Only FDE is rebuilt for this toolkit change. The analyzer refresh is packaged
+Only FDE is rebuilt for this FMTK change. The analyzer refresh is packaged
 separately as EmmyLua2 build186, and LSP4IJ remains 0.21.1-SNAPSHOT-13.
 
 FDE0.9.3-dev package validation passes, including replay through the extracted

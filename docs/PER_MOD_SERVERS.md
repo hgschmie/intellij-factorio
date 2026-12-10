@@ -133,7 +133,7 @@ isolated home; use module-relative paths instead.
 ### Factorio data exclusions (0.2.2)
 
 The data library is a structured EmmyLua entry with `ignoreDir` and `ignoreGlobs`,
-matching `src/vscode/VersionSelector.ts` in the toolkit. Core implementations
+matching `src/vscode/VersionSelector.ts` in FMTK. Core implementations
 covered by FMTK stubs are skipped; the generated stubs remain indexed. Scenario,
 campaign, migration, tutorial and menu-simulation globs are confined to this
 library entry and do not exclude the mod's own files.

@@ -26,7 +26,7 @@ write-context lookup and nested constructor support are preserved.
 The earlier outstanding work was clean, committed and pushed first: FDE main
 `6641cf0`, analyzer UP-080 `33e7abe3`, UP-086 `76e288ed`, UP-087 `a8c897fe`, work
 `c31e503d`, EmmyLua2 `a6490ff`. Six origin heads were directly verified; active
-LSP4IJ/toolkit branches already matched. Historical archive/backup refs remain
+LSP4IJ/FMTK branches already matched. Historical archive/backup refs remain
 local. No PR status was changed or newly checked.
 
 Completed: signed analyzer work **d69ba527115d65f2bd5ca2eabb56913223655c7a**,

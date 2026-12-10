@@ -85,16 +85,16 @@ val toolkitRevision = providers.exec {
 }.standardOutput.asText.map { it.trim() }
 val verifyToolkit = tasks.register("verifyToolkit") {
     group = "verification"
-    description = "Check the toolkit checkout against toolkit.lock."
+    description = "Check the FMTK checkout against toolkit.lock."
     val pin = file("toolkit.lock")
     doLast {
-        check(toolkitDir.resolve("package-lock.json").isFile) { "Toolkit missing: $toolkitDir. Set -PtoolkitPath to the pinned checkout." }
-        check(toolkitRevision.get() == pin.readText().trim()) { "Toolkit revision differs from toolkit.lock; review the pin before building." }
+        check(toolkitDir.resolve("package-lock.json").isFile) { "FMTK missing: $toolkitDir. Set -PtoolkitPath to the pinned checkout." }
+        check(toolkitRevision.get() == pin.readText().trim()) { "FMTK revision differs from toolkit.lock; review the pin before building." }
     }
 }
 val installToolkitDependencies = tasks.register<Exec>("installToolkitDependencies") {
     group = "build setup"
-    description = "Install the toolkit's locked npm dependencies when inputs change."
+    description = "Install FMTK’s locked npm dependencies when inputs change."
     dependsOn(verifyToolkit)
     workingDir(toolkitDir)
     commandLine(npmCommand.get(), "ci", "--no-audit", "--no-fund")
@@ -229,7 +229,7 @@ val bundleModSchemas = tasks.register("bundleModSchemas") {
         val schema = JsonSlurper().parse(mod) as MutableMap<String, Any?>
         @Suppress("UNCHECKED_CAST")
         val allOf = schema["allOf"] as MutableList<Any?>
-        check((allOf.first() as Map<*, *>)["\$ref"] == "datainfo.json") { "Review the changed toolkit schema reference." }
+        check((allOf.first() as Map<*, *>)["\$ref"] == "datainfo.json") { "Review the changed FMTK schema reference." }
         schema["\$id"] = prefix + "modinfo"
         allOf[0] = mapOf("\$ref" to prefix + "datainfo")
         @Suppress("UNCHECKED_CAST")

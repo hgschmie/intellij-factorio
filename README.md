@@ -4,7 +4,7 @@ Factorio mod development for IntelliJ IDEA, implemented in Java under
 `de.softwareforge.factorio`. Release 1.0.0 supports IntelliJ IDEA 2026.2 and
 2026.3 on macOS with Apple silicon. [Release notes and downloads](https://github.com/hgschmie/intellij-factorio/releases/tag/v1.0.0).
 
-The bundled Toolkit describes the geometry and colors the
+The bundled Factorio Modding Tool Kit (FMTK) describes the geometry and colors the
 game returns and the coordinate and color forms it accepts. It also distinguishes
 reads from writes for GUI styles, research queues and tile filters.
 
@@ -103,10 +103,10 @@ Use Gradle directly with JDK 25 on `JAVA_HOME` (or selected as your Gradle JVM):
 ./gradlew verifyPlugin
 ```
 
-Gradle owns the toolkit source-pin check, locked `npm ci`, CLI/server compilation,
+Gradle owns the FMTK source-pin check, locked `npm ci`, CLI/server compilation,
 third-party notices and bundling. Node/npm must be on `PATH`; `-PnpmExecutable`
-selects another npm executable. Dependency installation and toolkit compilation
-are incremental. Ordinary unit tests do not build the toolkit; platform tests and
+selects another npm executable. Dependency installation and FMTK compilation
+are incremental. Ordinary unit tests do not build FMTK; platform tests and
 plugin packaging do. `clean` removes this repository's build outputs, leaving
 shared caches, external checkouts and their build outputs intact.
 
@@ -125,7 +125,7 @@ EmmyLua2 repository's `bash scripts/build-module-patch.sh`. The LSP4IJ script
 downloads the official release if needed and verifies its SHA-256 before extraction.
 The EmmyLua2 script builds the patched client from source. `clean`, `help` and `tasks` do not need them.
 
-The toolkit defaults to `../upstream/vscode-factoriomod-debug`; override it with
+The FMTK checkout defaults to `../upstream/vscode-factoriomod-debug`; override it with
 `-PtoolkitPath`. Keep the accepted `work/intellij-toolkit` baseline checked out.
 Its exact commit is pinned in `toolkit.lock`; LSP4IJ and the analyzer have their
 own lock files. Review pin changes before adopting new dependencies.
@@ -182,7 +182,7 @@ in the mod’s `.emmyrc.json`, `.luarc.json`, or `.emmyrc.lua`; the plugin suppl
 Factorio integration settings separately and never rewrites these files.
 See [per-mod language servers](docs/PER_MOD_SERVERS.md) for routing, configuration
 and known limitations.
-Factorio's data library uses the VS Code toolkit's exclusions, with additional
+Factorio's data library uses FMTK's exclusions, with additional
 scenario helpers excluded for current Factorio layouts. In **Configure Factorio
 Project → Factorio data library → Edit exclusions…**, edit paths/globs relative
 to the Factorio `data` directory, one per line, or restore defaults. Changes take
@@ -385,7 +385,7 @@ ready for regular use.
 ### Command PATH
 
 Settings → Tools → Factorio Development Environment → **Command PATH** overrides the
-complete executable search path for toolkit commands, release previews, and
+complete executable search path for FMTK commands, release previews, and
 child processes such as Git, GPG, and package hooks. Leave it empty to use
 IntelliJ's resolved shell environment. For Homebrew on Apple Silicon, for example:
 
@@ -400,7 +400,7 @@ This setting does not change the language-server or debugger launch environment.
 
 ### Publish output and author
 
-Toolkit actions open a **Factorio** tool window with live output, completion or
+FMTK actions open a **Factorio** tool window with live output, completion or
 failure status, and a Stop button. Closing an active console also cancels its
 operation. Log files remain available; cancellation does not undo completed
 publish steps. Output is a console, not an interactive shell.

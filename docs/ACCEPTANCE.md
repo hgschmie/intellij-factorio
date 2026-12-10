@@ -1,7 +1,7 @@
 # FDE 1.0.0
 
 The release ZIP contains the same 183 application classes, resources and bundled
-Toolkit as 0.9.11-dev. The descriptor and manifest carry version 1.0.0.
+FMTK as 0.9.11-dev. The descriptor and manifest carry version 1.0.0.
 JetBrains Plugin Verifier reported compatibility on IDEA 2026.2 (262.8665.258)
 and 2026.3.1 (263.8311.190) with EmmyLua2 0.30.0-223 and LSP4IJ 0.30.3.
 Its API findings on each IDE match the development build. The standalone macOS
@@ -24,7 +24,7 @@ See the [installation guide](../README.md#install-and-configure).
 
 # FDE 0.9.10-dev — runtime geometry, colors and property types (2026-11-19)
 
-Toolkit revision `73d44dcd4d0d128a51947393c71c55c632806722` supplies the generated Factorio
+FMTK revision `73d44dcd4d0d128a51947393c71c55c632806722` supplies the generated Factorio
 annotations. They distinguish the geometry, colors and render targets returned
 by the game from the forms accepted as inputs. GUI styles, research queues
 and tile filters use their documented read and write types. The analyzer is
@@ -39,7 +39,7 @@ the type warning for assigning a style object where the game expects its name. J
 
 # FDE 0.9.9-dev — runtime position types (2026-11-19)
 
-This release bundles Toolkit revision `3e9460e6a955019ae2af4f1966edaba19c901047`.
+This release bundles FMTK revision `3e9460e6a955019ae2af4f1966edaba19c901047`.
 Generated EmmyLua annotations expose named coordinates on runtime position reads.
 Both named coordinates and positional tuples remain valid inputs. Records used as
 both inputs and outputs retain their public type so a mod can edit a returned
@@ -90,7 +90,7 @@ full-suite scopes and historical comparator exceptions remain documented in the
 source integration receipts.
 
 FDE stays at0.9.7-dev with its existing ZIP. Only its development analyzer pin
-and release documentation change. LSP4IJ18 and toolkit880e0075 remain unchanged.
+and release documentation change. LSP4IJ18 and FMTK `880e0075` remain unchanged.
 The custom analyzer applies to macOS arm64. Nothing is installed into the IDE.
 Evidence: `../../memory/findings/F-20261105-train-tracker-release216/`.
 
@@ -118,7 +118,7 @@ exception is unchanged.
 
 FDE stays at 0.9.7-dev with its existing ZIP; this changes only its development
 analyzer dependency and documentation. LSP4IJ stays at 0.30.0-SNAPSHOT-18 and
-toolkit at `880e00756d3b096ba74a51d3e134b492ff6e5777`. Prior FDE unit and verifier
+FMTK at `880e00756d3b096ba74a51d3e134b492ff6e5777`. Prior FDE unit and verifier
 coverage below is retained, not rerun. The custom analyzer applies to macOS arm64;
 other platform payloads are unchanged. Nothing is installed into the regular IDE.
 Exact evidence: `../../memory/findings/F-20261103-compaktcircuit-release215/`.
@@ -129,7 +129,7 @@ Previous release acceptance follows.
 
 UP-100's complete-entry exemption is reverted because Factorio rejects repeated
 physical entry/continuation lines within the same version and category. The
-toolkit pin is `880e00756d3b096ba74a51d3e134b492ff6e5777`. The independent maintained
+FMTK pin is `880e00756d3b096ba74a51d3e134b492ff6e5777`. The independent maintained
 branch now contains only corrected regression coverage above upstream; its prior
 source and rejected proposal are preserved as history.
 
@@ -147,7 +147,7 @@ category/version scopes, reopened categories, blank lines, LF/CRLF links and the
 frozen real LTN changelog. The original LTN diagnostic is restored at line23,
 referring to line21; the source fixture is unchanged.
 
-All183 product classes match0.9.6-dev exactly. Other non-toolkit ZIP contents
+All183 product classes match0.9.6-dev exactly. Other non-FMTK ZIP contents
 are unchanged except the product JAR name and its manifest/plugin version.
 EmmyLua2 0.30.0-213 and LSP4IJ 0.30.0-SNAPSHOT-18 are unchanged. Therefore the
 same-day87-unit/19-native validation and verifier assessment below are reused,
@@ -156,7 +156,7 @@ to fail (also15 deprecated/47 experimental uses). No policy is relaxed.
 
 The original ZIP remains in build/distributions/ and the installable copy is
 published in ../plugins/. The same tested bundled CLI is distributed separately
-under the toolkit's build/distributions/. Nothing is installed into the regular IDE.
+in FMTK's build/distributions/. Nothing is installed into the regular IDE.
 Exact hashes, inputs and diagnostics: `../../memory/findings/F-20261102-up100-game-changelog/publication.json`.
 
 Previous release acceptance follows.
@@ -166,7 +166,7 @@ Previous release acceptance follows.
 The coordinated dependencies are EmmyLua2 **0.30.0-213** (analyzer
 `06b0960b4a3c63036a975f849ffa0e9f26f734b1`) and LSP4IJ **0.30.0-SNAPSHOT-18**.
 FDE updates its editor-cache invalidation call for EmmyLua2's project-scoped API;
-the development version is **0.9.6-dev**. Toolkit remains pinned to
+the development version is **0.9.6-dev**. FMTK remains pinned to
 `1c1db13d8543714bbf4471ff9db7c63bea2238fc` for this release.
 
 The exact213 archive passed all19 relevant native language/API/cache checks and
@@ -266,7 +266,7 @@ independently rehashed the final 5,283-record evidence seal and owner receipts.
 
 All 218 original mod files remained unchanged throughout FDE validation, with
 no drift from 207. The 1,171 immutable API files, Factorio 2.1.23 docs,
-toolkit `1c1db13` / CLI `4197640e` and five runtime bundles retain their bytes.
+FMTK `1c1db13` / CLI `4197640e` and five runtime bundles retain their bytes.
 FDE remains **0.9.5-dev**. The complete sandbox JAR equals the published release
 JAR `5ef861d99db732b88ea4d0a9cbd75a46f270c0df1c71de5dff662d6c22886e83`.
 All three retained 0.9.5 ZIP copies remain
@@ -318,7 +318,7 @@ remain rejected history; their failing cases and prior FDE results are retained.
 All218 current original mod files stayed unchanged during the FDE run. Six LTN
 edits earlier on October26 remain separately sealed; there was no additional drift
 since the build206 intake. All1,171 immutable API files, Factorio2.1.23 docs,
-toolkit1c1db13/CLI4197640e and five runtime bundles retain their accepted bytes.
+FMTK `1c1db13`/CLI4197640e and five runtime bundles retain their accepted bytes.
 
 FDE remains **0.9.5-dev**. The entire sandbox JAR equals the published release JAR
 `5ef861d99db732b88ea4d0a9cbd75a46f270c0df1c71de5dff662d6c22886e83`.
@@ -358,14 +358,14 @@ expectation was corrected before the passing rerun. No production behavior or
 semantic assertion was relaxed.
 
 Dependencies remain accepted EmmyLua2 **0.30.0-204**, LSP4IJ
-**0.21.1-SNAPSHOT-16**, and toolkit `1c1db13` / CLI `4197640e`.
+**0.21.1-SNAPSHOT-16**, and FMTK `1c1db13` / CLI `4197640e`.
 This UI correction is separate from the analyzer refresh: private builds 205 and
 206 remain unaccepted pending their independent protocol gates. Their native
 results against the retained FDE 0.9.4 archive remain preserved separately.
 
 The distribution passed `buildPlugin` and `verifyPluginStructure`; ZIP SHA-256
 `a6208f00b5b2ea418ab8129b78639f1b9978c8150e7c469c3d0e69475a22b929`. Its bundled CLI is byte-identical
-to the accepted toolkit and passed the same loopback check from the extracted ZIP.
+to the accepted FMTK build and passed the same loopback check from the extracted ZIP.
 Only the two intended production classes change behavior; seven action constructors
 have identical disassembly with shifted source line metadata, and one preview
 record is added. The existing 0.9.4 archive remains unchanged.
@@ -403,7 +403,7 @@ exception-safety risk remains a [separate follow-up](../../memory/findings/F-202
 All 218 original mod files stayed unchanged during final validation. Six LTN files
 changed before that run relative to the earlier baseline; their exact manifests
 are retained separately. All 1,171 immutable API files, installed Factorio2.1.23
-docs, toolkit `1c1db13`/CLI `4197640e` and old release archives retain their hashes.
+docs, FMTK `1c1db13`/CLI `4197640e` and old release archives retain their hashes.
 
 FDE remains **0.9.4-dev**. Its sandbox JAR exactly equals the retained release JAR
 (SHA-256 `0e2be233cf3474054d02ec6b562f754d57744fad12b7e8f977a2b785fe33c490`,
@@ -432,7 +432,7 @@ Only the macOS arm64 analyzer includes the local patches.
 
 All **20 native tests passed**, zero failures/errors/skips: 18 PerModServersTest
 cases, FactorioLuaLanguageLevelTest and DefinitionsUpgradeTest. The forced run
-used private EmmyLua2/LSP4IJ dependencies and the independent toolkit checkout at
+used private EmmyLua2/LSP4IJ dependencies and the independent FMTK checkout at
 `1c1db13d8543714bbf4471ff9db7c63bea2238fc`; its CLI retains SHA-256
 `4197640edba13b9b4d7e521a9e0d716b7e2cbf6c5f95779174a1204c58754b3a`.
 The same 20 tests also passed with accepted build203 on today's mod copies before
@@ -460,11 +460,11 @@ for source provenance, independent packaged semantic acceptance and publication.
 
 # FDE 0.9.4-dev and EmmyLua2 build203 — numeric enums and receiver flow (2026-10-23)
 
-Validated FDE **0.9.4-dev** with toolkit `1c1db13d8543714bbf4471ff9db7c63bea2238fc`
+Validated FDE **0.9.4-dev** with FMTK `1c1db13d8543714bbf4471ff9db7c63bea2238fc`
 and corrected analyzer `633268c36d7a429a2ac097f5ffacb4ec22fa747b`.
 All **20 native tests passed**, zero failures/errors/skips: the 18 existing checks
 plus generated numeric-enum and cache-upgrade regressions. The new enum test was
-meaningfully red with the old toolkit/build202 and passes unchanged with this pair.
+meaningfully red with the old FMTK/build202 and passes unchanged with this pair.
 The unit suite has 83 passed and one existing opt-in real-game DAP test skipped.
 
 The exact bundled generator produces a new managed API cache automatically;
@@ -478,7 +478,7 @@ FDE ZIP SHA-256: `c4db2b9e86c7b13a44b7b7fd67c100b2c790b4207a607750af5bcbaa4ace53
 Corrected EmmyLua2 ZIP SHA-256: `ad5978b48ea0c47f2f921e9be45b78950f9eb3df677127b7e18af6793786559c`.
 LSP4IJ SNAPSHOT-15 and prior archives remain unchanged; custom analyzer patches
 apply to macOS arm64 only. No push or regular IDE installation.
-See [release inputs, validation and inherited toolkit limits](DOLLIES_FLOW_ENUMS_2026-10-23.md)
+See [release inputs, validation and inherited FMTK limits](DOLLIES_FLOW_ENUMS_2026-10-23.md)
 and `build/reports/dollies-flow-enum-20261023/corrected203-native/`.
 
 # EmmyLua2 build202 — callable compatibility and copied signatures (2026-10-23)
@@ -493,13 +493,13 @@ Only the macOS arm64 analyzer contains these local patches.
 
 All **18 native integration tests passed**, with zero failures/errors/skips:
 17 PerModServersTest cases plus FactorioLuaLanguageLevelTest. The forced run used
-private EmmyLua2/LSP4IJ copies, the independent toolkit checkout at
+private EmmyLua2/LSP4IJ copies, the independent FMTK checkout at
 `dce9f47a3f37a6e0df8029c77a0721180a7fcbb9`, copied real-mod fixtures and the
 existing service-startup fixture correction `f80b24fb400bd5ac4045486153530fb1b723a06d`.
 This batch required no FDE runtime or test changes.
 
 All 199 original mod inputs and 20 private EmmyLua2 files retained their hashes.
-The 29,705-entry upstream toolkit tree, including ignored outputs and Git metadata,
+The 29,705-entry upstream FMTK tree, including ignored outputs and Git metadata,
 was unchanged. FDE remains **0.9.3-dev**; both existing ZIP copies retain SHA-256
 `82eeb3355df04075667c42fcf4ebaebe1728d06f19bba55c0f8183b40393488d`.
 LSP4IJ SNAPSHOT-15 is unchanged. No push or regular IDE installation was performed.
@@ -525,7 +525,7 @@ The IDE test sandbox's binary and pin matched this exact candidate.
 
 All **18 native integration tests passed**, with zero failures/errors/skips:
 all 17 PerModServersTest cases plus FactorioLuaLanguageLevelTest. The forced run
-used private EmmyLua2/LSP4IJ copies and the independent toolkit checkout at
+used private EmmyLua2/LSP4IJ copies and the independent FMTK checkout at
 `dce9f47a3f37a6e0df8029c77a0721180a7fcbb9`, with copied real-mod fixtures.
 Coverage includes unsaved dependencies, diagnostics and lifecycle, module/VFS
 reload, semantic tokens, formatting, generated APIs, asymmetric attributes,
@@ -536,10 +536,10 @@ services, but the unsaved-dependency test had awaited only the two analyzers.
 Signed fixture commit `f80b24fb400bd5ac4045486153530fb1b723a06d` waits for all four
 services before edits, preserving strict thread-leak teardown. Failed/full and
 isolated runs, the build200 comparison and the passing corrected suite are retained.
-Private toolkit setup is in signed commit `1b9552334184ec66b9b0824cfcd4ebb7af1551cf`.
+Private FMTK setup is in signed commit `1b9552334184ec66b9b0824cfcd4ebb7af1551cf`.
 
 All 199 original mod inputs and all 20 private EmmyLua2 files retained their
-hashes. The 29,705-entry upstream toolkit tree, including ignored outputs and Git
+hashes. The 29,705-entry upstream FMTK tree, including ignored outputs and Git
 metadata, was unchanged. FDE remains **0.9.3-dev**; both existing ZIP copies retain
 SHA-256 `82eeb3355df04075667c42fcf4ebaebe1728d06f19bba55c0f8183b40393488d`.
 No FDE runtime implementation, release archive, push or IDE installation changed.
@@ -1152,7 +1152,7 @@ VS Code correction remains on its separate PR branch.
 
 # Filtered Factorio data library — 2026-09-28
 
-Version 0.2.2 applies the VS Code toolkit's data-library `ignoreDir`/`ignoreGlobs`
+Version 0.2.2 applies the VS Code FMTK's data-library `ignoreDir`/`ignoreGlobs`
 defaults, plus the stateful story helper and current `base/script` scenario
 helpers (the upstream defaults use `base/scripts`). Exclusions can be edited
 and restored in Configure Factorio Project → Factorio data library → Edit
@@ -1202,7 +1202,7 @@ change. Earlier UI results below describe earlier builds.
 Plugin Verifier now runs offline against the exact patched client dependencies.
 It reports **Compatible** with IU-262.10968.63: no unresolved classes or binary
 compatibility problems. Its strict Gradle task still exits unsuccessfully for
-seven internal API usages (including existing completion-cache/Toolkit access
+seven internal API usages (including existing completion-cache/`Toolkit` access
 and the manager's editor refresh), with eight deprecated and 26 experimental API
 usages also reported. Keep LSP4IJ at the validated 0.21.0 until revalidated.
 
@@ -1225,7 +1225,7 @@ development build with the limitations and untested edge cases listed below.
   marketplace EmmyLua2 dependency; the isolated runtime uses our patched build.
 - IntelliJ's isolated startup log confirms the plugin loads alongside EmmyLua2
   and LSP4IJ. No plugin startup exception was recorded in that run.
-- Toolkit typechecking and all 35 existing LSP tests pass. Lint of publish.ts
+- FMTK typechecking and all 35 existing LSP tests pass. Lint of publish.ts
   still reports two pre-existing `prefer-promise-reject-errors` findings unrelated
   to the one-line publish-precondition fix.
 - The bundled CLI passes local package/publish tests: archive contents,
@@ -1369,7 +1369,7 @@ Factorio 2.1.20, patched EmmyLua2 0.24.0-115 and LSP4IJ 0.21.0.
 - Settings listed imported/generated mods and the legacy configured root.
 - Packaging from each external module's editor produced that mod's ZIP.
   A regression test verifies default metadata exclusions, user ignores, and
-  explicit package extras against the updated toolkit CLI.
+  explicit package extras against the updated FMTK CLI.
 - A module-associated Factorio launch stopped at control.lua:13 with count=41;
   Stop exited with code 0 and disconnected successfully.
 - Unit coverage includes invalid/duplicate identities, ambiguous roots,
@@ -1455,9 +1455,9 @@ Validation against the new dependency:
   the packaged arm64 analyzer and rebuilt FMTK bundle. Single-module tests used
   a fresh copy of the existing fixture, with absolute library paths updated.
 - Packaging metadata and simulated publishing regressions passed after their
-  toolkit paths were updated. Publishing used fake credentials, temporary Git
+  FMTK paths were updated. Publishing used fake credentials, temporary Git
   repositories, and a loopback-only portal; no real publication occurred.
-- The Factorio ZIP's toolkit source stamp matches `toolkit.lock`, and its CLI
+- The Factorio ZIP's FMTK source stamp matches `toolkit.lock`, and its CLI
   matches the tested bundle. The EmmyLua2 package's embedded analyzer pin and
   native binary hash were checked during its build.
 
@@ -1488,7 +1488,7 @@ Read-only/write-only restrictions and directional index operators are deferred.
 
 Source revisions and review branches:
 
-- Toolkit development `63181fb`, review `fix/asymmetric-api-attributes` at
+- FMTK development `63181fb`, review `fix/asymmetric-api-attributes` at
   `fe2636b` (based on `upstream/next`). The review worktree is
   `upstream/vscode-factoriomod-debug-worktrees/asymmetric-api-attributes`.
 - Analyzer development `b7b7045a`, review `fix/asymmetric-field-types` at
@@ -1843,7 +1843,7 @@ Validation:
   without `-PrealMods`; its missing-prerequisite assumption was reported as a
   failure by the platform harness. The release selection excludes that test.
 - All three archive plugin IDs and versions were verified. LSP4IJ's SHA-256
-  matches its source pin; the toolkit metadata and analyzer pin match the lock
+  matches its source pin; the FMTK metadata and analyzer pin match the lock
   files. EmmyLua2's worktree/shared archives and prepared server bytes match,
   with Unix executable permissions preserved as `0755`.
 
@@ -1870,7 +1870,7 @@ completing live acceptance of this release.
 This patch release updates LSP4IJ to
 `0.21.1-SNAPSHOT-factorio-formatting-patched2` and rebuilds EmmyLua2 as
 `0.25.1-132-IDEA262-patched-modules`. Factorio's ownership guard and the analyzer
-and toolkit source pins are unchanged.
+and FMTK source pins are unchanged.
 
 The review of [LSP4IJ PR #1688](https://github.com/redhat-developer/lsp4ij/pull/1688)
 requested a shared matching predicate and an explicit null check for the PSI
@@ -1975,15 +1975,15 @@ worked. A unit fixture initially mistook the echoed command for child stdout;
 its readiness check was corrected to accept only stdout events.
 
 Installable archive: `build/distributions/intellij-factorio-0.5.5-dev.zip`.
-LSP4IJ, EmmyLua2, analyzer and toolkit pins are unchanged. No regular IDE profile
+LSP4IJ, EmmyLua2, analyzer and FMTK pins are unchanged. No regular IDE profile
 or user mod files were modified.
 
 ## Factorio Development Environment branding, 0.5.6-dev (2026-10-08)
 
 The IntelliJ plugin is now **Factorio Development Environment (FDE)**. Its plugin
-descriptor, Gradle metadata and settings page use the full name. Toolkit task
-titles and plugin-generated operation/error messages use FDE. The toolkit field
-is labelled **Toolkit CLI**, with a tooltip identifying the bundled engine.
+descriptor, Gradle metadata and settings page use the full name. FMTK task
+titles and plugin-generated operation/error messages use FDE. The CLI field
+identifies the bundled FMTK in its tooltip.
 The plugin description and README credit and link **Factorio Modding Tool Kit
 (FMTK)** for API definitions, language services and packaging/publishing.
 References to the actual FMTK CLI, schemas, configuration formats, environment
@@ -2011,7 +2011,7 @@ keeps the SVG around 34 KB, larger than JetBrains' ideal 2–3 KB vector logo si
 skipped. Inspected the built JAR inside the distribution ZIP: the plugin name,
 version, settings display name and FMTK acknowledgement match; the plugin logo
 resource is packaged and embeds the original image bytes. The small PNGs and
-toolkit source pin also match the existing assets and lock file. Light/dark
+FMTK source pin also match the existing assets and lock file. Light/dark
 render previews are in `build/test-work/branding/logo-themes.png`. Manual
 verification in the user's Plugins page has not been performed.
 
@@ -2206,7 +2206,7 @@ Factorio event inference, `This, Framework = require('lib.init')()` typing and
 navigation, and API calls with aliased parameters such as `uint32|string`.
 
 This release updates dependency pins and package versions; no FDE Java behavior
-changed. LSP4IJ and the toolkit remain on their existing pins. Install both:
+changed. LSP4IJ and FMTK remain on their existing pins. Install both:
 
 - `upstream/Intellij-EmmyLua2/build/distributions/IntelliJ-EmmyLua2-0.30.0-133-IDEA262-patched-modules.zip`
 - `intellij-factorio/build/distributions/intellij-factorio-0.7.0-dev.zip`
@@ -2256,7 +2256,7 @@ patches are preserved. The only rebase conflict combined upstream member
 initializers with our standalone-call metatable indexing; no additional
 compatibility code was needed.
 
-This release updates the analyzer pin and package versions. LSP4IJ and toolkit
+This release updates the analyzer pin and package versions. LSP4IJ and FMTK
 pins are unchanged. The patched analyzer is rebuilt for macOS arm64; other
 bundled platforms remain upstream 0.25.1. Install both new archives:
 
@@ -2304,7 +2304,7 @@ and uses weak client references in timer tasks. Tracked removals on close,
 rename and configuration reload also use the capability-gated scheduler.
 
 This release updates dependency pins and package metadata; FDE Java behavior,
-LSP4IJ and toolkit pins are unchanged. Install both new archives:
+LSP4IJ and FMTK pins are unchanged. Install both new archives:
 
 - `upstream/Intellij-EmmyLua2/build/distributions/IntelliJ-EmmyLua2-0.30.0-135-IDEA262-patched-modules.zip`
 - `intellij-factorio/build/distributions/intellij-factorio-0.7.2-dev.zip`
@@ -2364,7 +2364,7 @@ asymmetric fields, copied real-mod navigation/storage and Lua language level.
 
 The packaged analyzer passes the original cast/index/assert LSP reproduction.
 Archive descriptors, source pins, binary hashes and Unix executable permissions
-were verified. FDE Java code, LSP4IJ and toolkit pins are unchanged. Custom
+were verified. FDE Java code, LSP4IJ and FMTK pins are unchanged. Custom
 analyzer patches remain macOS arm64 only. No interactive IDE/game testing,
 Plugin Verifier run or everyday IDE installation was performed.
 
@@ -2402,7 +2402,7 @@ navigation/storage and Lua language level. Evidence is in
 `build/logs/cast-review-platform.log`.
 
 Archive versions, source pins, binary hashes and executable permissions were
-verified. No product Java/Kotlin implementation, LSP4IJ or toolkit pin changed.
+verified. No product Java/Kotlin implementation, LSP4IJ or FMTK pin changed.
 Custom analyzer patches remain macOS arm64 only. No interactive IDE/game test,
 Plugin Verifier run or ordinary IDE installation was performed.
 
@@ -2456,7 +2456,7 @@ cast/index probe still returns `ltn.FreeTrain?` for the raw lookup and
 
 Archive IDs/versions, analyzer pins, binary hashes and Unix executable modes
 were verified. Release, prepared and ZIP arm64 server bytes are identical.
-FDE Java code, LSP4IJ and toolkit pins are unchanged. Custom analyzer patches
+FDE Java code, LSP4IJ and FMTK pins are unchanged. Custom analyzer patches
 remain macOS arm64 only; other bundled servers are upstream 0.25.1. No ordinary
 IDE installation, interactive IDE/game test or Plugin Verifier run was performed.
 The original mod files were not changed.
@@ -2525,7 +2525,7 @@ minimal constructor probe also passes with and without the inline assertion.
 Archive IDs/versions, analyzer pins, hashes and Unix 0755 executable modes were
 verified. The release, prepared and ZIP arm64 server bytes match. Only macOS arm64
 carries the custom analyzer patches; other bundled servers remain upstream
-0.25.1. LSP4IJ/toolkit pins are unchanged. No ordinary IDE installation,
+0.25.1. LSP4IJ/FMTK pins are unchanged. No ordinary IDE installation,
 interactive IDE/game test or Plugin Verifier run was performed. Original mods
 were not changed. Internal branches remain local; only PR branches were pushed.
 
@@ -2590,7 +2590,7 @@ Original mod files and the ordinary IDE profile were not changed.
 Archive IDs/versions, pins, hashes and Unix 0755 executable permissions were
 verified. Release, prepared and archived arm64 server binaries are identical.
 Custom analyzer changes remain macOS arm64 only; other bundled servers remain
-upstream 0.25.1. LSP4IJ/toolkit pins are unchanged. No interactive IDE/game test
+upstream 0.25.1. LSP4IJ/FMTK pins are unchanged. No interactive IDE/game test
 or Plugin Verifier run was performed. All branches remain local for this task.
 
 Evidence: plugin repositories `build/logs/constructor-enum-*`,
@@ -2632,7 +2632,7 @@ type and retained unsafe-lookup warnings. No new branch or PR was pushed.
 This build also includes the reviewed follow-ups to dictionary constructors
 (PR1291, work `e538efd3`) and cross-file enum tables (PR1292, work `6ad16119`).
 Existing module, metatable, read/write, optional-key, cast and type-display fixes
-remain. Toolkit and LSP4IJ dependencies are unchanged.
+remain. FMTK and LSP4IJ dependencies are unchanged.
 
 Validation completed:
 - Standalone upstream workspace: 2,407 tests, all features; workspace/all-target
@@ -2709,7 +2709,7 @@ Artifact:
 - Unchanged FDE ZIP SHA-256: `97f14b6051ebd3ef1565b6b085863a1579b7002abe932c0a054790978127f90b`.
 
 No interactive IDE/game test or Plugin Verifier run. The custom server remains
-macOS arm64 only; the other bundled binaries remain upstream 0.25.1. Toolkit and
+macOS arm64 only; the other bundled binaries remain upstream 0.25.1. FMTK and
 LSP4IJ are unchanged.
 
 
@@ -2763,7 +2763,7 @@ Artifact:
 - Unchanged FDE ZIP SHA-256: `97f14b6051ebd3ef1565b6b085863a1579b7002abe932c0a054790978127f90b`.
 
 No interactive IDE/game test or Plugin Verifier run. The custom analyzer remains
-macOS arm64 only; other bundled binaries remain upstream 0.25.1. Toolkit and
+macOS arm64 only; other bundled binaries remain upstream 0.25.1. FMTK and
 LSP4IJ dependencies are unchanged.
 
 # Analyzer-only update: callback return compatibility — 2026-10-13
@@ -2823,4 +2823,4 @@ and follow-up scope are recorded in EmmyLua2 PATCHED_BUILD.md and analyzer
 build/investigations/ltn-batch-20261013. Original mod files were not modified.
 
 No interactive IDE/game or Plugin Verifier test was run. The custom analyzer
-remains macOS arm64 only. No toolkit or LSP4IJ changes.
+remains macOS arm64 only. No FMTK or LSP4IJ changes.

@@ -5,7 +5,7 @@ import com.intellij.util.EnvironmentUtil;
 import java.nio.file.Path;
 import java.util.*;
 
-/** Toolkit commands and release previews share IntelliJ's shell environment. */
+/** FMTK commands and release previews share IntelliJ's shell environment. */
 final class CommandEnvironment {
     private CommandEnvironment() {}
     // Run under Node, just like FMTK, so diagnostics sees its actual inherited PATH.

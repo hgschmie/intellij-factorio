@@ -7,7 +7,7 @@ wrapped every known return shape again. Fixed multiple returns and genuine
 variadic methods are preserved, including the unknown-interface `Any?...` fallback.
 LuaLS output and remote-call argument annotations are unchanged.
 
-UP-068 is the toolkit fix, based on the accepted work/intellij-toolkit baseline
+UP-068 is the FMTK fix, based on the accepted work/intellij-toolkit baseline
 and its UP-014 target selection. UP-067 is a separate analyzer correction for
 actual variadic enum/class/alias results. It is not required for the corrected
 single-result remote-call annotation, and does not replace that correction.

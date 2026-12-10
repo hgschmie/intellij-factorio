@@ -95,7 +95,7 @@ signed heads to origin, using normal fast-forward pushes or new branches:
 
 Direct `git ls-remote --heads origin` checks confirm all 111 non-archive/non-backup
 local branch heads match origin across the five repositories. LSP4IJ and the
-toolkit were already current. Historical archive/backup refs remain unchanged.
+FMTK were already current. Historical archive/backup refs remain unchanged.
 The earlier local-only statements describe delivery-time state; the changes are
 now published. This publication note is a separate signed documentation commit.
 No new PR, PR-status action, rebuild or IDE installation. Existing test results,
