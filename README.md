@@ -1,8 +1,10 @@
 # Factorio Development Environment (FDE)
 
 Factorio mod development for IntelliJ IDEA, implemented in Java under
-`de.softwareforge.factorio`. Development release 0.9.11-dev supports IntelliJ IDEA
-2026.2 and 2026.3. The bundled Toolkit describes the geometry and colors the
+`de.softwareforge.factorio`. Release 1.0.0 supports IntelliJ IDEA 2026.2 and
+2026.3 on macOS with Apple silicon. [Release notes and downloads](https://github.com/hgschmie/intellij-factorio/releases/tag/v1.0.0).
+
+The bundled Toolkit describes the geometry and colors the
 game returns and the coordinate and color forms it accepts. It also distinguishes
 reads from writes for GUI styles, research queues and tile filters.
 
@@ -81,8 +83,7 @@ diagnostics and preserves module/severity/text filters and navigation.
 See [Factorio Problems](docs/PROBLEMS.md) for reporting coverage.
 
 Source-root ownership coordination with EmmyLua2 remains enabled. Use EmmyLua2
-`0.30.0-223` and the official LSP4IJ `0.30.3` release. Installable ZIPs are
-collected in `../plugins/`.
+`0.30.0-223` and the official LSP4IJ `0.30.3` release.
 LuaLS is not supported.
 
 FDE uses [Factorio Modding Tool Kit (FMTK)](https://github.com/justarandomgeek/vscode-factoriomod-debug)
@@ -140,11 +141,10 @@ See [development layout](docs/DEVELOPMENT_LAYOUT.md) for all paths.
 
 ## Install and configure
 
-Install `../plugins/intellij-factorio-0.9.11-dev.zip`,
-`../plugins/IntelliJ-EmmyLua2-0.30.0-223.zip` and
-`../plugins/lsp4ij-0.30.3.zip` using **Install Plugin from Disk**, then restart IntelliJ.
-The custom analyzer is packaged for macOS arm64. See the
-[latest validation and retained release archives](docs/ACCEPTANCE.md).
+In **Settings → Plugins → Install Plugin from Disk**, install LSP4IJ 0.30.3,
+EmmyLua2 0.30.0-223 and FDE 1.0.0, then restart IntelliJ. The EmmyLua2 ZIP
+includes the customized analyzer for Apple silicon.
+[Installation guide and downloads](https://factorio-fde.software-forge.com/guides/install.html).
 
 LSP4IJ 0.30.3 includes the workspace diagnostic pulls and cache notifications used
 by the Factorio Problems tab. Development builds use the release specified in `lsp4ij.lock`.

@@ -1,3 +1,14 @@
+# FDE 1.0.0
+
+The release ZIP contains the same 183 application classes, resources and bundled
+Toolkit as 0.9.11-dev. The descriptor and manifest carry version 1.0.0.
+JetBrains Plugin Verifier reported compatibility on IDEA 2026.2 (262.8665.258)
+and 2026.3.1 (263.8311.190) with EmmyLua2 0.30.0-223 and LSP4IJ 0.30.3.
+Its API findings on each IDE match the development build. The standalone macOS
+arm64 analyzer matches the executable inside the companion plugin byte for byte
+and passed an LSP initialization and shutdown check.
+[Release notes and downloads](https://github.com/hgschmie/intellij-factorio/releases/tag/v1.0.0).
+
 # FDE 0.9.11-dev (2026-12-09)
 
 Install `intellij-factorio-0.9.11-dev.zip` together with EmmyLua2 0.30.0-223
