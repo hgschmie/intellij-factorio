@@ -416,3 +416,7 @@ FMTK's `package.autoCommitAuthor` for publishing. Set both or leave both empty t
 retain the package configuration/default. Other package settings are preserved,
 and the source config file is unchanged. Git's committer and signing settings
 remain in effect. The release confirmation displays the selected author.
+
+## License
+
+FDE is available under the [MIT License](LICENSE). Bundled third-party components retain their own licenses.
