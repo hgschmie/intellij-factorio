@@ -11,8 +11,9 @@ multiline editing and an Add chooser for multiple mod directories/ZIPs. Module
 overrides use a separate dialog instead of editing paths inside table cells.
 Override and exclusion dialogs stage changes; only Apply in Settings persists them.
 
-The supplied Factorio thumbnail is displayed at 16 logical pixels for the Tools
-menu group, mod module rows, module wizard/import and Factorio run configurations.
+The Terminal Gear identifies FDE in the Plugins page, Tools → Factorio, the Factorio Problems tab and the Lua REPL. The Factorio output tool window uses an outlined Terminal Gear in regular and compact modes.
+
+The supplied Factorio thumbnail is displayed at 16 logical pixels for mod module rows, module wizard/import, locale and changelog files, and Factorio run configurations.
 Since 0.2.8-dev, `src/main/resources/icons/factorio.png` is a 16×16 PNG, with
 `factorio@2x.png` at 32×32 for HiDPI displays. Both are resized from
 `/Applications/factorio.app/Contents/data/base/thumbnail.png`, supplied by the user.

@@ -46,7 +46,7 @@ final class FactorioRepl extends JPanel implements Disposable {
             process.getSession().runWhenUiReady(ui -> {
                 if (ui.isDisposed() || ui.findContent(CONTENT_ID) != null) return;
                 var repl = new FactorioRepl(process);
-                var content = ui.createContent(CONTENT_ID,repl,"Lua REPL",FactorioIcons.FACTORIO,
+                var content = ui.createContent(CONTENT_ID,repl,"Lua REPL",FactorioIcons.FDE,
                         repl.input.getPreferredFocusedComponent());
                 content.setCloseable(false);
                 content.setDisposer(repl);

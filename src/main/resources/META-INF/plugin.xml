@@ -30,7 +30,8 @@
     <postStartupActivity implementation="de.softwareforge.factorio.FactorioModules$Startup"/>
     <projectConfigurable id="de.softwareforge.factorio.settings" displayName="Factorio Development Environment" instance="de.softwareforge.factorio.FactorioConfigurable"/>
     <completion.contributor language="Lua" implementationClass="de.softwareforge.factorio.FreshLocaleCompletion" order="first, before LSPCompletionContributor"/>
-    <toolWindow id="Factorio" anchor="bottom" canCloseContents="true" icon="de.softwareforge.factorio.FactorioIcons.FACTORIO" factoryClass="de.softwareforge.factorio.FactorioOutput$Factory"/>
+    <iconMapper mappingFile="FdeIconMappings.json"/>
+    <toolWindow id="Factorio" anchor="bottom" canCloseContents="true" icon="de.softwareforge.factorio.FactorioIcons.TOOL_WINDOW" factoryClass="de.softwareforge.factorio.FactorioOutput$Factory"/>
     <notificationGroup id="Softwareforge Factorio" displayType="BALLOON"/>
     <configurationType implementation="de.softwareforge.factorio.FactorioDebug$Type"/>
     <xdebugger.breakpointType implementation="de.softwareforge.factorio.FactorioDebug$Breakpoint"/>
@@ -51,7 +52,7 @@
       <add-to-group group-id="XDebugger.ToolWindow.TopToolbar" anchor="last"/>
       <add-to-group group-id="XDebugger.ToolWindow.TopToolbar3" anchor="last"/>
     </action>
-    <group id="SoftwareforgeFactorio" text="Factorio" popup="true" icon="de.softwareforge.factorio.FactorioIcons.FACTORIO">
+    <group id="SoftwareforgeFactorio" text="Factorio" popup="true" icon="de.softwareforge.factorio.FactorioIcons.FDE">
       <add-to-group group-id="ToolsMenu" anchor="last"/>
       <reference ref="SoftwareforgeFactorio.ProfileStart"/>
       <reference ref="SoftwareforgeFactorio.ProfileStop"/>

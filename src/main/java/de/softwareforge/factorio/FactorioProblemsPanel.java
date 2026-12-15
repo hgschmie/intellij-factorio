@@ -88,7 +88,7 @@ public final class FactorioProblemsPanel extends JPanel implements ProblemsViewT
     @Override public String getName(int count) { return "Factorio"; }
     @Override public String getTabId() { return TAB_ID; }
     @Override public void customizeTabContent(Content content) {
-        this.content=content; content.setIcon(FactorioIcons.FACTORIO); content.setDisposer(this); refresh();
+        this.content=content; content.setIcon(FactorioIcons.FDE); content.setDisposer(this); refresh();
     }
     @Override public void selectionChangedTo(boolean selected) { this.selected=selected; if(selected && visible){FactorioServerManager.get(project).startServices();refresh();} }
     @Override public void visibilityChangedTo(boolean visible) { this.visible=visible; if(visible && selected){FactorioServerManager.get(project).startServices();refresh();} }

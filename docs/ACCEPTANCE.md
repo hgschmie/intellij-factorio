@@ -1,3 +1,9 @@
+# FDE 1.0.1
+
+The packaged FDE ZIP passed 87 unit tests and all 73 IDE integration tests on each of IntelliJ IDEA 2026.2 (262.8665.258) and 2026.3.1 (263.8311.190) on macOS arm64. The opt-in real-game debugger test was skipped. The suites loaded the release JAR with EmmyLua2 0.30.0-226 and official LSP4IJ 0.30.3. JetBrains Plugin Verifier reported compatibility on both IDEs, with the same API findings as FDE 1.0.0.
+
+The packaged FMTK CLI reports `2.2.0-15`. The release check matched all six analyzer source pins, confirmed the FDE icon resources in the JAR, and rendered the colored and outlined Terminal Gear on light and dark backgrounds. [Release notes and downloads](releases/1.0.1.md)
+
 # FDE 1.0.0
 
 The release ZIP contains the same 183 application classes, resources and bundled

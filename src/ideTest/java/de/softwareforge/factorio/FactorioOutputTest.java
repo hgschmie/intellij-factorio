@@ -10,7 +10,7 @@ public class FactorioOutputTest extends HeavyPlatformTestCase {
         FactorioSettings.get(getProject()).serviceMode = "DISABLED";
         // Platform tests do not initialize declarative tool windows automatically.
         ToolWindowManager.getInstance(getProject()).registerToolWindow(
-            com.intellij.openapi.wm.RegisterToolWindowTask.closable("Factorio", FactorioIcons.FACTORIO));
+            com.intellij.openapi.wm.RegisterToolWindowTask.closable("Factorio", FactorioIcons.TOOL_WINDOW));
         var output = FactorioOutput.open(getProject(), "Test execution");
         var indicator = new EmptyProgressIndicator();
         output.start(indicator);

@@ -1,8 +1,8 @@
 # Factorio Development Environment (FDE)
 
 Factorio mod development for IntelliJ IDEA, implemented in Java under
-`de.softwareforge.factorio`. Release 1.0.0 supports IntelliJ IDEA 2026.2 and
-2026.3 on macOS with Apple silicon. [Release notes and downloads](https://github.com/hgschmie/intellij-factorio/releases/tag/v1.0.0).
+`de.softwareforge.factorio`. Release 1.0.1 supports IntelliJ IDEA 2026.2 and
+2026.3 on macOS with Apple silicon. [Release notes and downloads](https://github.com/hgschmie/intellij-factorio/releases/tag/v1.0.1).
 
 The bundled Factorio Modding Tool Kit (FMTK) describes the geometry and colors the
 game returns and the coordinate and color forms it accepts. It also distinguishes
@@ -83,7 +83,7 @@ diagnostics and preserves module/severity/text filters and navigation.
 See [Factorio Problems](docs/PROBLEMS.md) for reporting coverage.
 
 Source-root ownership coordination with EmmyLua2 remains enabled. Use EmmyLua2
-`0.30.0-223` and the official LSP4IJ `0.30.3` release.
+`0.30.0-226` and the official LSP4IJ `0.30.3` release.
 LuaLS is not supported.
 
 FDE uses [Factorio Modding Tool Kit (FMTK)](https://github.com/justarandomgeek/vscode-factoriomod-debug)
@@ -148,9 +148,9 @@ See [development layout](docs/DEVELOPMENT_LAYOUT.md) for all paths.
 ## Install and configure
 
 In **Settings → Plugins → Install Plugin from Disk**, install LSP4IJ 0.30.3,
-EmmyLua2 0.30.0-223 and FDE 1.0.0, then restart IntelliJ. The EmmyLua2 ZIP
-includes the customized analyzer for Apple silicon.
-[Installation guide and downloads](https://factorio-fde.software-forge.com/guides/install.html).
+EmmyLua2 0.30.0-226 and FDE 1.0.1, then restart IntelliJ. The EmmyLua2 ZIP
+includes the customized analyzer for Apple silicon and Linux x86_64 and arm64.
+[Installation guide and downloads](https://factorio-fde.software-forge.com/install.html).
 
 LSP4IJ 0.30.3 includes the workspace diagnostic pulls and cache notifications used
 by the Factorio Problems tab. Development builds use the release specified in `lsp4ij.lock`.

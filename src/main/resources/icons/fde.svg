@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="16" height="16" role="img" aria-label="Terminal gear">
+  <title>Terminal gear</title>
+  <defs>
+    <linearGradient id="metal" x1=".25" x2=".5" y1="0" y2="1"><stop stop-color="#ffdf64"/><stop offset="1" stop-color="#f5a325"/></linearGradient>
+  </defs>
+  <path fill="url(#metal)" d="M39.9 12.92 L40.8 2.57 55.2 2.57 56.1 12.92 A36 36 0 0 1 67.08 17.47 L75.04 10.79 85.21 20.96 78.53 28.92 A36 36 0 0 1 83.08 39.9 L93.43 40.8 93.43 55.2 83.08 56.1 A36 36 0 0 1 78.53 67.08 L85.21 75.04 75.04 85.21 67.08 78.53 A36 36 0 0 1 56.1 83.08 L55.2 93.43 40.8 93.43 39.9 83.08 A36 36 0 0 1 28.92 78.53 L20.96 85.21 10.79 75.04 17.47 67.08 A36 36 0 0 1 12.92 56.1 L2.57 55.2 2.57 40.8 12.92 39.9 A36 36 0 0 1 17.47 28.92 L10.79 20.96 20.96 10.79 28.92 17.47 A36 36 0 0 1 39.9 12.92 Z" stroke="url(#metal)" stroke-width="1.5" stroke-linejoin="round"/>
+  <circle fill="#172421" cx="48" cy="48" r="30"/>
+  <path d="M27 34L41 48 27 62" fill="none" stroke="#ffdb5d" stroke-width="9" stroke-linecap="square" stroke-linejoin="miter"/>
+  <rect x="49" y="55" width="19" height="9" rx="0.8" fill="#f7f7e9"/>
+</svg>

@@ -105,7 +105,8 @@ public class FactorioUiTest extends HeavyPlatformTestCase {
         assertEquals(16,FactorioIcons.FACTORIO.getIconWidth());assertEquals(16,FactorioIcons.FACTORIO.getIconHeight());
         assertSame(FactorioIcons.FACTORIO,new FactorioWizard.Type().getNodeIcon(false));
         assertSame(FactorioIcons.FACTORIO,new FactorioImport.Builder().getIcon());
-        assertNotNull(ActionManager.getInstance().getAction("SoftwareforgeFactorio").getTemplatePresentation().getIcon());
+        assertEquals(16, FactorioIcons.FDE.getIconWidth());
+        assertSame(FactorioIcons.FDE, ActionManager.getInstance().getAction("SoftwareforgeFactorio").getTemplatePresentation().getIcon());
         var form=new FactorioWizard.Form(getProject());
         form.name.setText("logistics-sensor");form.title.setText("Logistics Sensor");form.author.setText("Mod author");
         render(form.panel,"new-mod.png",620,330);
