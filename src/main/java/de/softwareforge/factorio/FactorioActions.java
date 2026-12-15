@@ -36,7 +36,7 @@ public final class FactorioActions {
         @Override public void actionPerformed(AnActionEvent e) {
             Project p=e.getProject();if(p==null)return;
             background(p,"Check Factorio Toolchain",Toolkit.root(p),(indicator,log)->{
-                var s=FactorioSettings.get(p);
+                var s=FactorioToolchain.forProject(p);
                 Processes.get(p).run(List.of(s.node,"--version"),Toolkit.root(p),Map.of(),indicator,log);
                 Processes.get(p).run(List.of(s.node,"-e", CommandEnvironment.TOOL_PATHS),Toolkit.root(p),Map.of(),indicator,log);
                 // FMTK exposes its version in help; its "version" command edits a mod.
@@ -106,7 +106,7 @@ public final class FactorioActions {
                     : new PublishConfig(config, false)) {
                     if (!publishConfig.path().isBlank()) env.put("FMTK_CONFIG", publishConfig.path());
                     if(Set.of("publish","upload","details").contains(command)) {
-                        var summary=ReleaseSummary.create(mod,args,publishConfig.path(),FactorioSettings.get(p).commandPath);
+                        var summary=ReleaseSummary.create(mod,args,publishConfig.path(),FactorioToolchain.forProject(p).commandPath);
                         int[] decision={Messages.CANCEL};
                         ApplicationManager.getApplication().invokeAndWait(()->decision[0]=Messages.showOkCancelDialog(p,summary.message(),summary.title(),summary.acceptText(),"Cancel",Messages.getWarningIcon()));
                         if(decision[0]!=Messages.OK)throw new ProcessCanceledException();

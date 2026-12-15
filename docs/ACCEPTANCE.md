@@ -1,3 +1,7 @@
+# FDE 1.0.4-dev
+
+The packaged plugin passed 89 unit tests and 74 IDE tests on each of IntelliJ IDEA 2026.2 and 2026.3.1. The opt-in real-game test was skipped. The settings regression goes through the welcome-screen configurable, imports a mod with the existing-sources builder, changes the IDE toolchain and verifies inherited and explicitly overridden paths. JetBrains Plugin Verifier reported compatibility on both IDEs.
+
 # FDE 1.0.3-dev
 
 API docs detection uses the installation root for Windows and Linux executables under `bin/x64`. The five path and mod tests passed on macOS, including the Windows, Linux and macOS layouts and an explicit docs override. Verified the version and resolver in the installable development ZIP.

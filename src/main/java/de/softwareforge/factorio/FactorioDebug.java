@@ -32,6 +32,11 @@ import javax.swing.*;
 
 public final class FactorioDebug {
     public static final String ID = "softwareforge.factorio.debug";
+    static String executable(DAPRunConfigurationOptions options, Project project) {
+        String override = options.getCommand();
+        return override == null || override.isBlank() ? FactorioToolchain.forProject(project).factorio : override;
+    }
+
     public static final class Type extends ConfigurationTypeBase {
         public Type() { super("SoftwareforgeFactorio", "Factorio", "Run and debug a Factorio mod", NotNullLazyValue.createValue(() -> FactorioIcons.FACTORIO)); addFactory(new Factory(this)); }
     }
@@ -63,7 +68,7 @@ public final class FactorioDebug {
         @Override public void readExternal(org.jdom.Element e) throws com.intellij.openapi.util.InvalidDataException { super.readExternal(e);modModule=e.getAttributeValue("factorioModule",""); }
         public Configuration(Project project, ConfigurationFactory factory, String name) {
             super(project,factory,name); setServerId(ID); setServerName("Factorio");
-            setCommand(FactorioSettings.get(project).factorio); setWorkingDirectory(project.getBasePath());
+            setWorkingDirectory(project.getBasePath());
             var detected=FactorioModules.get(project).mods();
             if(detected.size()==1){modModule=detected.getFirst().module();setWorkingDirectory(detected.getFirst().root().toString());}
             setDebugMode(DebugMode.LAUNCH); setLaunchConfiguration("{\"request\":\"launch\",\"factorioArgs\":[],\"followSymlinks\":true,\"hookDebugConsole\":false}");
@@ -80,7 +85,7 @@ public final class FactorioDebug {
         }
         @Override public void checkConfiguration() throws RuntimeConfigurationException {
             if (!modModule.isBlank() && FactorioModules.get(getProject()).mods().stream().noneMatch(m->m.module().equals(modModule))) throw new RuntimeConfigurationError("Factorio module is missing or invalid: " + modModule);
-            if (getCommand()==null || !Files.isExecutable(Path.of(getCommand()))) throw new RuntimeConfigurationError("Select an executable Factorio installation");
+            if (!Files.isExecutable(Path.of(executable(getOptions(), getProject())))) throw new RuntimeConfigurationError("Select an executable Factorio installation");
             try { JsonParser.parseString(getLaunchConfiguration()).getAsJsonObject().getAsJsonArray("factorioArgs"); }
             catch (Exception e) { throw new RuntimeConfigurationError("Invalid Factorio launch arguments"); }
         }
@@ -95,7 +100,7 @@ public final class FactorioDebug {
         private final Project project;
         public Editor(Project project) {
             this.project=project;
-            executable=FactorioForms.path(project,"Select Factorio Executable",false,"");
+            executable=FactorioForms.path(project,"Select Factorio Executable",false,"Use configured Factorio executable");
             cwd=FactorioForms.path(project,"Select Working Directory",true,"");
             save=FactorioForms.path(project,"Select Save ZIP",false,"Optional");
             mods=FactorioForms.path(project,"Select Mod Directory",true,"");
@@ -175,6 +180,7 @@ public final class FactorioDebug {
         private final DAPRunConfigurationOptions settings;
         private final FactorioDebugVariables variables;
         private final String configurationName;
+        private final String executable;
         private final FactorioDapRestart restart = new FactorioDapRestart();
         private final Object restartData;
         private FactorioDebugProcessHandler handler;
@@ -182,6 +188,7 @@ public final class FactorioDebug {
         public Descriptor(DAPRunConfigurationOptions options, ExecutionEnvironment environment, DescriptorFactory factory) {
             super(options,environment,factory.getServerDefinition());
             settings=options;
+            executable=executable(options,environment.getProject());
             variables=new FactorioDebugVariables(() -> FactorioSettings.get(environment.getProject()).hideDebugAddresses);
             setVariableSupport(variables);
             configurationName=environment.getRunProfile().getName();
@@ -198,7 +205,7 @@ public final class FactorioDebug {
         }
         private synchronized void closeFileLog() { if(dapLog!=null) dapLog.close(); }
         @Override public ProcessHandler startServer() throws com.intellij.execution.ExecutionException {
-            handler = new FactorioDebugProcessHandler(new GeneralCommandLine(settings.getCommand(),"--dap").withWorkDirectory(settings.getWorkingDirectory()).withCharset(java.nio.charset.StandardCharsets.UTF_8));
+            handler = new FactorioDebugProcessHandler(new GeneralCommandLine(executable,"--dap").withWorkDirectory(settings.getWorkingDirectory()).withCharset(java.nio.charset.StandardCharsets.UTF_8));
             handler.onStopRequested(restart::cancel);
             com.intellij.execution.process.ProcessTerminatedListener.attach(handler);
             return handler;

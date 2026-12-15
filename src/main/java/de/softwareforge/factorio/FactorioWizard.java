@@ -28,7 +28,7 @@ public final class FactorioWizard {
         Form(Project project) {
             panel.add(fields,BorderLayout.NORTH);
             version.setToolTipText("Major.minor version, for example 2.1");
-            var settings=project==null?new FactorioSettings.Data():FactorioSettings.get(project);
+            var settings=FactorioToolchain.forProject(project);
             try {
                 Path docs = settings.apiDocsDirectory();
                 String detected=PathsAndMods.read(docs.resolve("runtime-api.json")).get("application_version").getAsString();

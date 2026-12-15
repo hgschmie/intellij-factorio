@@ -175,8 +175,14 @@ multi-root modules are reported instead of selected arbitrarily.
 
 **Tools → Factorio → Configure Factorio Project** lists detected mods. Services
 start automatically for detected mods; explicit enable/disable is retained.
-Factorio, Node, API JSON and CLI settings are shared by the project. Dependencies
-and the package config have project defaults and optional module overrides.
+In the development build, set **IDE Toolchain Defaults** once for Factorio, Node,
+the API docs folder, FMTK CLI and Command PATH. New projects and imported modules
+use these paths. To customize one project, choose **Edit Project Toolchain
+Overrides…** and enter only the paths that differ. Clearing a field restores
+inheritance for that path. Existing project-specific paths remain overrides.
+A blank Factorio field in a run configuration picks up the current executable
+on its next launch. Dependencies and package config have project defaults and
+optional module overrides.
 Dependency paths are one per line; **Add…** opens a file/folder chooser.
 Select a module and click **Edit Module Overrides…** to customize its dependencies
 and package configuration. Changes stay staged until the parent Settings dialog

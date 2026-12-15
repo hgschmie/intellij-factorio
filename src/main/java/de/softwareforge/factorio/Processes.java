@@ -14,7 +14,7 @@ import java.util.function.Consumer;
 @Service(Service.Level.PROJECT)
 public final class Processes implements Disposable {
     private final java.util.function.Supplier<String> commandPath;
-    public Processes(Project project) { commandPath = () -> FactorioSettings.get(project).commandPath; }
+    public Processes(Project project) { commandPath = () -> FactorioToolchain.forProject(project).commandPath; }
     Processes() { commandPath = () -> ""; }
     private final Set<Process> children = ConcurrentHashMap.newKeySet();
     private final Map<Process, Set<ProcessHandle>> descendants = new ConcurrentHashMap<>();

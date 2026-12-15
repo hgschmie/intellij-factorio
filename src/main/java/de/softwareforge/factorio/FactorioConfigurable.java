@@ -17,9 +17,11 @@ public final class FactorioConfigurable implements Configurable {
     private final Project project;
     private final JComponent panel;
     private final ComboBox<String> mode=new ComboBox<>(new String[]{"AUTO","ENABLED","DISABLED"});
-    private final TextFieldWithBrowseButton node,factorio,docs,cli,config;
+    private final TextFieldWithBrowseButton config;
+    private final FactorioToolchainFields idePaths;
+    private FactorioToolchain.Paths projectPaths;
+    private String initialIdePaths;
     private final JBTextField authorName = new JBTextField(), authorEmail = new JBTextField();
-    private final JBTextField commandPath = new JBTextField();
     private final JBCheckBox hideDebugAddresses = new JBCheckBox("Hide memory addresses in debugger values");
     private final FactorioForms.Dependencies dependencies;
     // All overrides stay staged until the parent Settings dialog is applied.
@@ -32,11 +34,6 @@ public final class FactorioConfigurable implements Configurable {
     private String libraryIgnoreDir=FactorioLibrary.IGNORE_DIR,libraryIgnoreGlobs=FactorioLibrary.IGNORE_GLOBS;
     public FactorioConfigurable(Project project) {
         this.project=project;
-        node=FactorioForms.path(project,"Select Node Executable",false,"");
-        factorio=FactorioForms.path(project,"Select Factorio Executable",false,"");
-        docs=FactorioForms.path(project,"Select API JSON Folder",true,"Detect from Factorio installation");
-        cli=FactorioForms.path(project,"Select FMTK CLI",false,"Use bundled FMTK CLI");
-        cli.setToolTipText("FDE uses Factorio Modding Tool Kit (FMTK) under the hood. Select an alternative fmtk-cli.js or leave blank to use the bundled version.");
         config=FactorioForms.path(project,"Select Package Configuration",false,"Use mod defaults");
         dependencies=new FactorioForms.Dependencies(project);
         mode.setRenderer(new DefaultListCellRenderer() {
@@ -48,12 +45,14 @@ public final class FactorioConfigurable implements Configurable {
         });
         mode.setToolTipText("Automatic enables language services when Factorio mods are detected");
         var form=new FactorioForms.Form();
-        form.section("Toolchain");
-        form.row("Node",node);form.row("Factorio",factorio);form.row("API docs",docs);form.row("FMTK CLI",cli);
-        commandPath.getEmptyText().setText("Use IntelliJ shell PATH");
-        commandPath.setToolTipText("Complete PATH for FMTK commands and hooks. Use absolute directories separated by " + java.io.File.pathSeparator + "; no shell expansion.");
-        form.row("Command PATH", commandPath);
+        form.section("IDE Toolchain Defaults");
+        idePaths = new FactorioToolchainFields(project, form, false);
         form.section("Project Defaults");
+        if (!project.isDefault()) {
+            var overrides = new JButton("Edit Project Toolchain Overrides…");
+            overrides.addActionListener(event -> editToolchainOverrides());
+            form.row("Toolchain", FactorioForms.left(overrides));
+        }
         form.row("Services",FactorioForms.left(mode));
         form.row("Dependencies",dependencies);
         form.row("Package config",config);
@@ -90,6 +89,18 @@ public final class FactorioConfigurable implements Configurable {
         var scroll=new JBScrollPane(form.topAligned());scroll.setBorder(JBUI.Borders.empty());
         scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);panel=scroll;
     }
+    private void editToolchainOverrides() {
+        var form = new FactorioForms.Form();
+        form.full(new JBLabel("Leave a path blank to follow the IDE setting."));
+        var fields = new FactorioToolchainFields(project, form, true);
+        fields.reset(projectPaths);
+        var dialog = new DialogWrapper(project) {
+            { setTitle("Project Toolchain Overrides"); init(); }
+            @Override protected JComponent createCenterPanel() { return form; }
+        };
+        if (dialog.showAndGet()) projectPaths = fields.values();
+    }
+
     private void editModule() {
         int row=table.getSelectedRow();if(row<0)return;
         var overrideDependencies=new JBCheckBox("Override project dependencies",(Boolean)model.getValueAt(row,2));
@@ -129,28 +140,35 @@ public final class FactorioConfigurable implements Configurable {
     }
     @Override public String getDisplayName(){return "Factorio Development Environment";}
     @Override public JComponent createComponent(){reset();return panel;}
-    private String state(){return PathsAndMods.JSON.toJson(List.of(mode.getSelectedItem(),node.getText(),commandPath.getText(),authorName.getText(),authorEmail.getText(),factorio.getText(),docs.getText(),cli.getText(),config.getText(),dependencies.getText(),libraryIgnoreDir,libraryIgnoreGlobs,hideDebugAddresses.isSelected(),model.getDataVector()));}
+    private String state(){return PathsAndMods.JSON.toJson(List.of(mode.getSelectedItem(),idePaths.values(),projectPaths,authorName.getText(),authorEmail.getText(),config.getText(),dependencies.getText(),libraryIgnoreDir,libraryIgnoreGlobs,hideDebugAddresses.isSelected(),model.getDataVector()));}
     @Override public boolean isModified(){return !initial.equals(state());}
     @Override public void apply() throws com.intellij.openapi.options.ConfigurationException {
         try { PublishConfig.author(authorName.getText(),authorEmail.getText()); }
         catch (IllegalArgumentException error) { throw new com.intellij.openapi.options.ConfigurationException(error.getMessage()); }
         var s=FactorioSettings.get(project);s.serviceMode=(String)mode.getSelectedItem();s.enabled="ENABLED".equals(s.serviceMode);
         s.publishAuthorName=authorName.getText().trim();s.publishAuthorEmail=authorEmail.getText().trim();
-        s.commandPath=commandPath.getText().trim();
+        var paths = idePaths.values();
+        if (!initialIdePaths.equals(PathsAndMods.JSON.toJson(paths))) FactorioToolchain.get().applyDefaults(paths);
+        if (!project.isDefault()) projectPaths.copyTo(s);
+        initialIdePaths = PathsAndMods.JSON.toJson(paths);
         s.hideDebugAddresses=hideDebugAddresses.isSelected();
-        s.node=node.getText().trim();s.factorio=factorio.getText().trim();s.apiDocs=docs.getText().trim();s.cli=cli.getText().trim();s.packageConfig=config.getText().trim();s.dependencies=dependencies.getText();
+        s.packageConfig=config.getText().trim();s.dependencies=dependencies.getText();
         s.libraryIgnoreDir=libraryIgnoreDir;s.libraryIgnoreGlobs=libraryIgnoreGlobs;
         for(int i=0;i<mods.size();i++){
             var module=FactorioModules.get(project).module(mods.get(i));if(module==null)continue;
             var m=FactorioModuleSettings.get(module);m.overrideDependencies=(Boolean)model.getValueAt(i,2);m.dependencies=(String)model.getValueAt(i,3);m.overridePackageConfig=(Boolean)model.getValueAt(i,4);m.packageConfig=((String)model.getValueAt(i,5)).trim();
         }
-        initial=state();FactorioModules.get(project).schedule();
+        initial=state();if (!project.isDefault()) FactorioModules.get(project).schedule();
     }
     @Override public void reset(){
-        var s=FactorioSettings.get(project);mode.setSelectedItem(s.serviceMode);commandPath.setText(s.commandPath);authorName.setText(s.publishAuthorName);authorEmail.setText(s.publishAuthorEmail);node.setText(s.node);factorio.setText(s.factorio);docs.setText(s.apiDocs);cli.setText(s.cli);config.setText(s.packageConfig);dependencies.setText(s.dependencies);
+        var s=FactorioSettings.get(project);mode.setSelectedItem(s.serviceMode);authorName.setText(s.publishAuthorName);authorEmail.setText(s.publishAuthorEmail);config.setText(s.packageConfig);dependencies.setText(s.dependencies);
         libraryIgnoreDir=s.libraryIgnoreDir;libraryIgnoreGlobs=s.libraryIgnoreGlobs;
         hideDebugAddresses.setSelected(s.hideDebugAddresses);
-        table.clearSelection();mods=FactorioModules.get(project).mods();model.setRowCount(0);
+        idePaths.reset(FactorioToolchain.get().ideDefaults());
+        initialIdePaths = PathsAndMods.JSON.toJson(idePaths.values());
+        projectPaths = new FactorioToolchain.Paths();
+        if (!project.isDefault()) s.copyTo(projectPaths);
+        table.clearSelection();mods=project.isDefault() ? List.of() : FactorioModules.get(project).mods();model.setRowCount(0);
         for(var mod:mods){var module=FactorioModules.get(project).module(mod);var m=module==null?new FactorioModuleSettings.Data():FactorioModuleSettings.get(module);model.addRow(new Object[]{mod.module(),mod.root().toString(),m.overrideDependencies,m.dependencies,m.overridePackageConfig,m.packageConfig});}
         initial=state();
     }

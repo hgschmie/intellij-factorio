@@ -15,12 +15,12 @@ import java.util.List;
 public class FactorioUiTest extends HeavyPlatformTestCase {
     public void testCompactSettingsBrowseControlsAndStagedValues() throws Exception {
         var settings=FactorioSettings.get(getProject());settings.serviceMode="DISABLED";
-        String oldNode=settings.node;
+        String oldNode=FactorioToolchain.forProject(getProject()).node;
         var ui=new FactorioConfigurable(getProject());var component=ui.createComponent();
         assertFalse(ui.isModified());
         var node=field(component,"Node:");
         assertTrue(node.getParent() instanceof TextFieldWithBrowseButton);
-        node.setText("/edited/node");assertTrue(ui.isModified());assertEquals(oldNode,settings.node);
+        node.setText("/edited/node");assertTrue(ui.isModified());assertEquals(oldNode,FactorioToolchain.forProject(getProject()).node);
         ui.reset();assertFalse(ui.isModified());assertEquals(oldNode,node.getText());
         var config=field(component,"Package config:");config.setText("/project/package.json");
         ui.apply();assertEquals("/project/package.json",settings.packageConfig);assertFalse(ui.isModified());
@@ -29,9 +29,9 @@ public class FactorioUiTest extends HeavyPlatformTestCase {
         assertTrue(ui.isModified());assertEquals("",settings.commandPath);
         ui.reset();assertEquals("",path.getText());
         path.setText("/custom/tools:/usr/bin:/bin");ui.apply();
-        assertEquals("/custom/tools:/usr/bin:/bin",settings.commandPath);
+        assertEquals("/custom/tools:/usr/bin:/bin",FactorioToolchain.forProject(getProject()).commandPath);
         assertFalse(ui.isModified());
-        settings.commandPath="";ui.reset();
+        path.setText("");ui.apply();ui.reset();
         field(component,"Author name:").setText("Test Author");
         field(component,"Author email:").setText("author@example.com");
         assertEquals("",settings.publishAuthorName);ui.apply();
@@ -111,7 +111,7 @@ public class FactorioUiTest extends HeavyPlatformTestCase {
         form.name.setText("logistics-sensor");form.title.setText("Logistics Sensor");form.author.setText("Mod author");
         render(form.panel,"new-mod.png",620,330);
     }
-    private JTextField field(JComponent component,String title) {
+    static JTextField field(JComponent component,String title) {
         return children(component,JLabel.class).stream().filter(l -> title.equals(l.getText())).map(JLabel::getLabelFor)
             .filter(JTextField.class::isInstance).map(JTextField.class::cast).findFirst().orElseThrow();
     }

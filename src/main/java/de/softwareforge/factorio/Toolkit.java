@@ -10,11 +10,11 @@ public final class Toolkit {
     private Toolkit() {}
     public static Path root(Project p) { return Path.of(Objects.requireNonNull(p.getBasePath(), "Open a project directory first")); }
     public static Path cli(Project p) {
-        String override = FactorioSettings.get(p).cli;
+        String override = FactorioToolchain.forProject(p).cli;
         return override.isBlank() ? PluginManagerCore.getPlugin(PluginId.getId("de.softwareforge.factorio")).getPluginPath().resolve("fmtk/fmtk-cli.js") : Path.of(override);
     }
     public static List<String> command(Project p, String... args) {
-        var result = new ArrayList<String>(); result.add(FactorioSettings.get(p).node); result.add(cli(p).toString()); result.addAll(List.of(args)); return result;
+        var result = new ArrayList<String>(); result.add(FactorioToolchain.forProject(p).node); result.add(cli(p).toString()); result.addAll(List.of(args)); return result;
     }
     public static ModDiscovery.Mod selectMod(com.intellij.openapi.actionSystem.AnActionEvent event) {
         Project p=Objects.requireNonNull(event.getProject());

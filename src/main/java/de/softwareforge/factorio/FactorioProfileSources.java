@@ -29,12 +29,11 @@ public final class FactorioProfileSources {
         if (Arrays.asList(relative.split("/")).contains("..")) return null;
         var registry = FactorioModules.get(project);
         for (var mod : registry.mods()) if (mod.name().equals(name)) return find(mod.root(), relative);
-        var settings = FactorioSettings.get(project);
-        Path docs = settings.apiDocsDirectory();
+        Path docs = FactorioToolchain.forProject(project).apiDocsDirectory();
         var data = find(docs.getParent().resolve("data").resolve(name), relative);
         if (data != null) return data;
         var dependencies = new LinkedHashSet<Path>();
-        dependencies.addAll(PathsAndMods.lines(settings.dependencies));
+        dependencies.addAll(PathsAndMods.lines(FactorioSettings.get(project).dependencies));
         // Module overrides read IntelliJ's project model. Resolve dependency files
         // afterwards so disk/archive reads do not hold the application read lock.
         ReadAction.run(() -> {
