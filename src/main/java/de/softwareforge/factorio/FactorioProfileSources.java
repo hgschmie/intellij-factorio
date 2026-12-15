@@ -30,8 +30,7 @@ public final class FactorioProfileSources {
         var registry = FactorioModules.get(project);
         for (var mod : registry.mods()) if (mod.name().equals(name)) return find(mod.root(), relative);
         var settings = FactorioSettings.get(project);
-        Path executable = Path.of(settings.factorio).toAbsolutePath();
-        Path docs = settings.apiDocs.isBlank() ? executable.getParent().getParent().resolve("doc-html") : Path.of(settings.apiDocs);
+        Path docs = settings.apiDocsDirectory();
         var data = find(docs.getParent().resolve("data").resolve(name), relative);
         if (data != null) return data;
         var dependencies = new LinkedHashSet<Path>();

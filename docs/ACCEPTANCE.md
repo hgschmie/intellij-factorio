@@ -1,3 +1,7 @@
+# FDE 1.0.3-dev
+
+API docs detection uses the installation root for Windows and Linux executables under `bin/x64`. The five path and mod tests passed on macOS, including the Windows, Linux and macOS layouts and an explicit docs override. Verified the version and resolver in the installable development ZIP.
+
 # FDE 1.0.2
 
 The released FDE and EmmyLua2 0.30.0-228 archives passed 87 unit tests and 73 IDE integration tests on each of IntelliJ IDEA 2026.2 and 2026.3.1 on Apple silicon. The opt-in real-game test was skipped. JetBrains Plugin Verifier reported compatibility for both plugins on both IDEs with the existing API findings.

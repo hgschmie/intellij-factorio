@@ -23,8 +23,7 @@ public final class Definitions {
         var registry=FactorioModules.get(project);
         var mods=registry.mods();
         Files.createDirectories(cache);
-        Path executable = Path.of(settings.factorio).toAbsolutePath();
-        Path docs = settings.apiDocs.isBlank() ? executable.getParent().getParent().resolve("doc-html") : Path.of(settings.apiDocs);
+        Path docs = settings.apiDocsDirectory();
         Path runtime = docs.resolve("runtime-api.json"), prototypes = docs.resolve("prototype-api.json");
         if (!Files.isRegularFile(runtime) || !Files.isRegularFile(prototypes)) throw new IllegalArgumentException("Select a directory containing runtime-api.json and prototype-api.json in Factorio settings");
         var digest = MessageDigest.getInstance("SHA-256");

@@ -30,7 +30,7 @@ public final class FactorioWizard {
             version.setToolTipText("Major.minor version, for example 2.1");
             var settings=project==null?new FactorioSettings.Data():FactorioSettings.get(project);
             try {
-                Path docs=settings.apiDocs.isBlank()?Path.of(settings.factorio).getParent().getParent().resolve("doc-html"):Path.of(settings.apiDocs);
+                Path docs = settings.apiDocsDirectory();
                 String detected=PathsAndMods.read(docs.resolve("runtime-api.json")).get("application_version").getAsString();
                 version.setText(detected.replaceFirst("^(\\d+\\.\\d+).*", "$1"));
             } catch(Exception ignored) { /* Explicit input required if detection fails. */ }

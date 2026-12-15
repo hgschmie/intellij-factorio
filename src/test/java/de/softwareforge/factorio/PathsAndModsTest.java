@@ -8,6 +8,24 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PathsAndModsTest {
     @TempDir Path root;
+    @Test void resolvesApiDocsFromTheGameInstallLayout() {
+        var settings = new FactorioSettings.Data();
+        for (String filename : new String[]{"factorio", "factorio.exe"}) {
+            settings.factorio = root.resolve("bin/x64").resolve(filename).toString();
+            assertEquals(root.resolve("doc-html").normalize(), settings.apiDocsDirectory());
+        }
+        Path contents = root.resolve("factorio.app/Contents");
+        settings.factorio = contents.resolve("MacOS/factorio").toString();
+        assertEquals(contents.resolve("doc-html").normalize(), settings.apiDocsDirectory());
+    }
+
+    @Test void explicitApiDocsTakePrecedenceOverDetection() {
+        var settings = new FactorioSettings.Data();
+        settings.factorio = root.resolve("bin/x64/factorio").toString();
+        settings.apiDocs = root.resolve("custom-docs").toString();
+        assertEquals(root.resolve("custom-docs"), settings.apiDocsDirectory());
+    }
+
     @Test void releasePreviewRedactsRemoteCredentials() {
         assertEquals("https://[redacted]@example.invalid/repo?token=[redacted]",ReleaseSummary.redactUrl("https://user:secret@example.invalid/repo?token=private"));
     }
