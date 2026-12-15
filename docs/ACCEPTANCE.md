@@ -1,3 +1,9 @@
+# FDE 1.0.2
+
+The released FDE and EmmyLua2 0.30.0-228 archives passed 87 unit tests and 73 IDE integration tests on each of IntelliJ IDEA 2026.2 and 2026.3.1 on Apple silicon. The opt-in real-game test was skipped. JetBrains Plugin Verifier reported compatibility for both plugins on both IDEs with the existing API findings.
+
+All six packaged language servers match the patched analyzer binaries tested on macOS, Linux and Windows. Comparing the contents of both plugin archives against 1.0.1 verified that only the platform binaries, their analyzer pins and plugin version metadata changed. [Release notes and downloads](releases/1.0.2.md)
+
 # FDE 1.0.1
 
 The packaged FDE ZIP passed 87 unit tests and all 73 IDE integration tests on each of IntelliJ IDEA 2026.2 (262.8665.258) and 2026.3.1 (263.8311.190) on macOS arm64. The opt-in real-game debugger test was skipped. The suites loaded the release JAR with EmmyLua2 0.30.0-226 and official LSP4IJ 0.30.3. JetBrains Plugin Verifier reported compatibility on both IDEs, with the same API findings as FDE 1.0.0.
