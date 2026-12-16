@@ -5,8 +5,11 @@ import com.intellij.ide.projectView.ViewSettings;
 import com.intellij.ide.projectView.impl.ProjectViewRenderer;
 import com.intellij.ide.projectView.impl.nodes.PsiDirectoryNode;
 import com.intellij.openapi.actionSystem.*;
+import com.intellij.openapi.actionSystem.impl.PresentationFactory;
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
+import com.intellij.openapi.actionSystem.impl.Utils;
 import com.intellij.openapi.module.ModuleManager;
+import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.ProjectManager;
 import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.util.Disposer;
@@ -79,6 +82,10 @@ public class FactorioToolchainInheritanceTest extends HeavyPlatformTestCase {
         FactorioModules.get(project).refresh();
         var root = ModuleRootManager.getInstance(module).getContentRoots()[0];
         assertModBadge(root, FactorioIcons.MOD_IN_FOLDER, "In mods folder", source);
+        var context = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project)
+            .add(CommonDataKeys.VIRTUAL_FILE, root).build();
+        if (ModLinkAction.supported()) assertLinkMenu(context, null);
+        else assertNoLinkMenu(context);
     }
 
     public void testModContextActionsAndBadgesFollowTheModuleInstallation() throws Exception {
@@ -101,9 +108,11 @@ public class FactorioToolchainInheritanceTest extends HeavyPlatformTestCase {
         var actions = ActionManager.getInstance();
         var link = actions.getAction("SoftwareforgeFactorio.LinkMod");
         var unlink = actions.getAction("SoftwareforgeFactorio.UnlinkMod");
-        assertFalse(menu(link, fileContext).getPresentation().isVisible());
-        assertFalse(menu(unlink, context).getPresentation().isVisible());
-        assertTrue(menu(link, moduleContext).getPresentation().isEnabledAndVisible());
+        assertNoLinkMenu(fileContext);
+        assertNoLinkMenu(SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project)
+            .add(CommonDataKeys.VIRTUAL_FILE_ARRAY, new VirtualFile[]{root, root.findChild("info.json")}).build());
+        assertLinkMenu(context, link);
+        assertLinkMenu(moduleContext, link);
         var entry = Path.of(beta.home, "mods", "imported-mod");
         assertModBadge(root, FactorioIcons.MOD_NOT_LINKED, "Not linked", entry);
 
@@ -112,25 +121,24 @@ public class FactorioToolchainInheritanceTest extends HeavyPlatformTestCase {
         assertTrue(Files.isSymbolicLink(entry));
         assertTrue(Files.isSameFile(entry, modRoot));
         assertModBadge(root, FactorioIcons.MOD_LINKED, "Linked", entry);
-        assertFalse(menu(link, context).getPresentation().isVisible());
-        assertTrue(menu(unlink, context).getPresentation().isEnabledAndVisible());
+        assertLinkMenu(context, unlink);
+        assertLinkMenu(moduleContext, unlink);
         unlink.actionPerformed(menu(unlink, moduleContext));
         waitForLocation(root, ModLocation.State.EXTERNAL);
         assertFalse(Files.exists(entry, java.nio.file.LinkOption.NOFOLLOW_LINKS));
         assertTrue(Files.isRegularFile(modRoot.resolve("info.json")));
         assertModBadge(root, FactorioIcons.MOD_NOT_LINKED, "Not linked", entry);
+        assertLinkMenu(context, link);
 
         Files.createDirectory(entry);
-        assertFalse(menu(link, context).getPresentation().isVisible());
-        assertFalse(menu(unlink, context).getPresentation().isVisible());
+        assertLinkMenu(context, null);
         waitForLocation(root, ModLocation.State.OCCUPIED);
         assertModError(modPresentation(root), "Mod name already in use", entry);
 
         FactorioModuleSettings.get(module).installationId = "";
         registry.refresh();
         assertModError(modPresentation(root), "Folder name must match imported-mod in info.json", modRoot.resolveSibling("imported-mod"));
-        assertFalse(menu(link, context).getPresentation().isVisible());
-        assertFalse(menu(unlink, context).getPresentation().isVisible());
+        assertLinkMenu(context, null);
     }
 
     public void testExternalModWithoutLinkSupportShowsTheLocationErrorOnHover() throws Exception {
@@ -157,6 +165,33 @@ public class FactorioToolchainInheritanceTest extends HeavyPlatformTestCase {
         var launch = new java.util.HashMap<String, Object>();
         FactorioDebug.applyHome(launch, settings);
         assertEquals(java.util.List.of("--mod-directory", portable.resolve("mods").toString()), launch.get("factorioArgs"));
+    }
+
+    private static void assertLinkMenu(DataContext context, AnAction enabledAction) {
+        var actions = ActionManager.getInstance();
+        var group = actions.getAction("SoftwareforgeFactorio.ModLinks");
+        var link = actions.getAction("SoftwareforgeFactorio.LinkMod");
+        var unlink = actions.getAction("SoftwareforgeFactorio.UnlinkMod");
+        // Surround the section so IntelliJ keeps both separators during menu expansion.
+        var before = DumbAwareAction.create("Before", event -> {});
+        var after = DumbAwareAction.create("After", event -> {});
+        var presentations = new PresentationFactory();
+        var items = Utils.expandActionGroup(new DefaultActionGroup(before, group, after), presentations,
+            context, ActionPlaces.PROJECT_VIEW_POPUP, ActionUiKind.POPUP);
+        assertEquals(items.toString(), 6, items.size());
+        assertTrue(items.get(1) instanceof Separator);
+        assertSame(link, items.get(2));
+        assertSame(unlink, items.get(3));
+        assertTrue(items.get(4) instanceof Separator);
+        assertEquals(enabledAction == link, presentations.getPresentation(link).isEnabled());
+        assertEquals(enabledAction == unlink, presentations.getPresentation(unlink).isEnabled());
+    }
+
+    private static void assertNoLinkMenu(DataContext context) {
+        var actions = ActionManager.getInstance();
+        assertFalse(menu(actions.getAction("SoftwareforgeFactorio.ModLinks"), context).getPresentation().isVisible());
+        assertFalse(menu(actions.getAction("SoftwareforgeFactorio.LinkMod"), context).getPresentation().isVisible());
+        assertFalse(menu(actions.getAction("SoftwareforgeFactorio.UnlinkMod"), context).getPresentation().isVisible());
     }
 
     private static AnActionEvent menu(AnAction action, DataContext context) {

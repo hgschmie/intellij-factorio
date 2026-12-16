@@ -45,12 +45,13 @@
     <languageLevelProvider implementation="de.softwareforge.factorio.FactorioLuaLanguageLevel"/>
   </extensions>
   <actions>
-    <action id="SoftwareforgeFactorio.LinkMod" class="de.softwareforge.factorio.ModLinkAction$Link" text="Link mod">
+    <group id="SoftwareforgeFactorio.ModLinks" class="de.softwareforge.factorio.ModLinkAction$Group" popup="false">
       <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
-    </action>
-    <action id="SoftwareforgeFactorio.UnlinkMod" class="de.softwareforge.factorio.ModLinkAction$Unlink" text="Unlink mod">
-      <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
-    </action>
+      <separator/>
+      <action id="SoftwareforgeFactorio.LinkMod" class="de.softwareforge.factorio.ModLinkAction$Link" text="Link mod"/>
+      <action id="SoftwareforgeFactorio.UnlinkMod" class="de.softwareforge.factorio.ModLinkAction$Unlink" text="Unlink mod"/>
+      <separator/>
+    </group>
     <action id="SoftwareforgeFactorio.ProfileStart" class="de.softwareforge.factorio.FactorioProfiling$Start">
       <add-to-group group-id="XDebugger.ToolWindow.TopToolbar" anchor="last"/>
       <add-to-group group-id="XDebugger.ToolWindow.TopToolbar3" anchor="last"/>

@@ -3,12 +3,14 @@ package de.softwareforge.factorio;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
+import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.actionSystem.LangDataKeys;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.progress.Task;
+import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.util.SystemInfo;
 import com.intellij.openapi.util.text.StringUtil;
@@ -22,6 +24,15 @@ public abstract class ModLinkAction extends DumbAwareAction {
 
     private ModLinkAction(boolean link) {
         this.link = link;
+    }
+
+    /** Keeps the section dividers out of menus that have no mod selection. */
+    public static final class Group extends DefaultActionGroup implements DumbAware {
+        @Override public ActionUpdateThread getActionUpdateThread() { return ActionUpdateThread.BGT; }
+
+        @Override public void update(AnActionEvent event) {
+            event.getPresentation().setEnabledAndVisible(selected(event) != null);
+        }
     }
 
     public static final class Link extends ModLinkAction {
@@ -63,7 +74,8 @@ public abstract class ModLinkAction extends DumbAwareAction {
         var current = ModLocation.inspect(location.mod(), location.entry().getParent());
         if (current.state() != location.state()) FactorioModules.get(event.getProject()).schedule();
         var required = link ? ModLocation.State.EXTERNAL : ModLocation.State.LINKED;
-        event.getPresentation().setEnabledAndVisible(current.state() == required);
+        event.getPresentation().setVisible(true);
+        event.getPresentation().setEnabled(current.state() == required);
         event.getPresentation().setDescription((link ? "Create " : "Remove ") + location.entry());
     }
 

@@ -205,6 +205,11 @@ find `<Factorio home>/mods/my-mod/info.json`.
   The name stays the same across mod versions.
   Choose **Unlink mod** to remove the link and keep the source files.
 
+In 1.1.2-dev, both actions stay together in the Project view context menu
+on macOS and Linux. Only **Link mod** is enabled for an unlinked source
+and only **Unlink mod** for a linked one. Both are disabled for a mod
+already in the `mods` folder or when the location badge shows an error.
+
 **Recommended Windows setup.** Give your development installation a
 **Factorio home** such as `C:\FactorioDev`. Keep all your mod checkouts in
 its `mods` folder, for example `C:\FactorioDev\mods\my-mod\info.json`.
