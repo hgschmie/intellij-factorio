@@ -40,8 +40,12 @@ class FactorioDapProtocolTest {
                     @Override public void output(OutputEventArguments event) {rawOutput.add(event.getOutput());}
                     @Override public void terminated(TerminatedEventArguments event) {shutdown.get().terminated(false);}
                 };
+                var trace=FactorioDapLog.route(log,ServerTrace.verbose,console::add,error -> fail("Unexpected protocol error: "+error));
                 var launcher=DSPLauncher.createClientLauncher(client,process.getInputStream(),process.getOutputStream(),executor,
-                    FactorioDapLog.route(log,ServerTrace.verbose,console::add,error -> fail("Unexpected protocol error: "+error)));
+                    consumer -> trace.apply(message -> {
+                        if (shutdown.get()!=null) shutdown.get().observe(message);
+                        consumer.consume(message);
+                    }));
                 listening=launcher.startListening();var server=launcher.getRemoteProxy();
                 var initialize=new InitializeRequestArguments();initialize.setAdapterID("factorio");initialize.setClientID("factorio-plugin-test");
                 initialize.setLinesStartAt1(true);initialize.setColumnsStartAt1(true);initialize.setPathFormat("path");
@@ -111,13 +115,21 @@ class FactorioDapProtocolTest {
                     assertTrue(messages.get(i).get("seq").getAsJsonPrimitive().isNumber());
                     assertFalse(messages.get(i).has("jsonrpc"));
                 }
-                for(String method:List.of("initialize","launch","setBreakpoints","configurationDone","stackTrace","scopes","variables","evaluate","stepIn","stepOut","next","terminate")) {
+                for(String method:List.of("initialize","launch","setBreakpoints","configurationDone","stackTrace","scopes","variables","evaluate","stepIn","stepOut","next","continue","terminate")) {
                     var request=messages.stream().filter(m -> "request".equals(m.get("type").getAsString()) && method.equals(m.get("command").getAsString())).findFirst().orElseThrow();
                     var response=messages.stream().filter(m -> "response".equals(m.get("type").getAsString()) && method.equals(m.get("command").getAsString())).findFirst().orElseThrow();
                     assertEquals(request.get("seq"),response.get("request_seq"),method+" request/response IDs must match");
                     assertTrue(response.get("success").getAsBoolean());
                 }
                 assertTrue(console.isEmpty(),"File mode must not emit protocol traces to the console");
+                var requests=messages.stream().filter(m -> "request".equals(m.get("type").getAsString())).toList();
+                var commands=requests.stream().map(m -> m.get("command").getAsString()).toList();
+                int clear=commands.lastIndexOf("setBreakpoints");
+                assertTrue(clear>commands.indexOf("next") && clear<commands.indexOf("continue"));
+                assertTrue(commands.indexOf("continue")<commands.indexOf("terminate"));
+                var cleared=requests.get(clear).getAsJsonObject("arguments");
+                assertEquals(control.toString(),cleared.getAsJsonObject("source").get("path").getAsString());
+                assertEquals(0,cleared.getAsJsonArray("breakpoints").size());
                 assertTrue(messages.stream().anyMatch(m -> m.has("event") && "stopped".equals(m.get("event").getAsString())));
                 assertTrue(messages.stream().anyMatch(m -> m.has("event") && "terminated".equals(m.get("event").getAsString())));
                 assertTrue(messages.stream().anyMatch(m -> m.has("command") && "disconnect".equals(m.get("command").getAsString())));

@@ -93,7 +93,16 @@ while True:
     elif command == 'scopes':
         body = {'scopes': []}
     elif command == 'setBreakpoints':
+        if mode == 'ignore-clear' and not request['arguments']['breakpoints']:
+            continue
         body = {'breakpoints': [dict(verified=True, line=b['line']) for b in request['arguments']['breakpoints']]}
+    elif command == 'continue':
+        if mode == 'ignore-continue':
+            continue
+        if mode == 'quit-on-continue':
+            send({'type': 'event', 'event': 'terminated', 'body': {}})
+        success = mode != 'continue-error'
+        body = {'allThreadsContinued': True}
     elif command == 'terminate':
         if pending_configuration is not None:
             # Reproduce a launch acknowledgement arriving after the user pressed Stop.
@@ -125,6 +134,8 @@ while True:
         if mode == 'profile-lua':
             send({'type': 'event', 'event': 'profileRunning'})
         send({'type': 'event', 'event': 'stopped', 'body': {'reason': 'pause', 'threadId': 1, 'allThreadsStopped': True}})
+    elif command == 'continue' and mode == 'resumed':
+        send({'type': 'event', 'event': 'continued', 'body': {'threadId': 1, 'allThreadsContinued': True}})
     elif command == 'terminate' and success:
         threading.Thread(target=end_session, daemon=True).start()
     elif command == 'disconnect':

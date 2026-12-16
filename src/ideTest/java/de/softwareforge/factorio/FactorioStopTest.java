@@ -6,9 +6,13 @@ import com.intellij.execution.ProgramRunnerUtil;
 import com.intellij.execution.RunManager;
 import com.intellij.execution.executors.DefaultDebugExecutor;
 import com.intellij.execution.runners.ExecutionEnvironmentBuilder;
+import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.xdebugger.XDebuggerManager;
+import com.intellij.xdebugger.breakpoints.XBreakpointType;
+import com.redhat.devtools.lsp4ij.dap.breakpoints.DAPBreakpointProperties;
 import com.redhat.devtools.lsp4ij.settings.ServerTrace;
 import java.nio.file.*;
 import java.util.List;
@@ -36,6 +40,11 @@ public class FactorioStopTest extends HeavyPlatformTestCase {
     }
 
     public void testPausedStopWaitsForTerminatedAndDrainsFinalOutput() throws Exception { runStop("normal"); }
+    public void testUnansweredBreakpointClearStillResumesAndTerminates() throws Exception { runStop("ignore-clear"); }
+    public void testStopAfterResumeDoesNotContinueAgain() throws Exception { runStop("resumed"); }
+    public void testRejectedContinueStillTerminates() throws Exception { runStop("continue-error"); }
+    public void testUnansweredContinueStillTerminates() throws Exception { runStop("ignore-continue"); }
+    public void testGameExitDuringContinueCancelsTerminate() throws Exception { runStop("quit-on-continue"); }
     public void testUnsupportedTerminateUsesDisconnect() throws Exception { runStop("no-terminate"); }
     public void testRejectedTerminateFallsBackToDisconnect() throws Exception { runStop("terminate-error"); }
     public void testUnansweredTerminateFallsBackToDisconnect() throws Exception { runStop("ignore-terminate"); }
@@ -72,6 +81,14 @@ public class FactorioStopTest extends HeavyPlatformTestCase {
         assertTrue(executable.toFile().setExecutable(true));
         Files.writeString(dir.resolve("mode"), mode);
         Files.writeString(dir.resolve("control.lua"), "local a = 1\n");
+        boolean withBreakpoint = mode.equals("normal") || mode.equals("ignore-clear");
+        var manager = XDebuggerManager.getInstance(getProject()).getBreakpointManager();
+        var type = XBreakpointType.EXTENSION_POINT_NAME.findExtension(FactorioDebug.Breakpoint.class);
+        if (withBreakpoint) {
+            var file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(dir.resolve("control.lua"));
+            assertNotNull(file);
+            WriteAction.run(() -> manager.addLineBreakpoint(type, file.getUrl(), 0, new DAPBreakpointProperties()));
+        }
         if (mode.startsWith("profile")) Files.copy(Path.of(System.getProperty("factorio.test.workspace"),
                 "intellij-factorio/src/test/resources/profiling/factorio-2.1.23.cpuprofile"), dir.resolve("profile.cpuprofile"));
         var settings = RunManager.getInstance(getProject()).createConfiguration("Stop test", new FactorioDebug.Type().getConfigurationFactories()[0]);
@@ -125,6 +142,10 @@ public class FactorioStopTest extends HeavyPlatformTestCase {
                     assertEquals(FactorioProfileSession.State.STOPPING, profile.state());
                 }
             }
+            if (mode.equals("resumed")) {
+                session.resume();
+                waitUntil(() -> !session.isSuspended() && log(dir).contains("\"event\":\"continued\""));
+            }
             // Exercise the Stop action's process-first path as well as LSP4IJ's stop callback.
             if (gameQuit) Files.createFile(dir.resolve("user-quit"));
             else {
@@ -171,7 +192,22 @@ public class FactorioStopTest extends HeavyPlatformTestCase {
                     waitUntil(() -> com.intellij.openapi.wm.ToolWindowManager.getInstance(getProject()).getToolWindow("Profiler") != null);
                 }
             } else assertFalse("Shutdown must not request a profile save", commands.contains("stopProfile"));
-            assertEquals(mode.equals("no-terminate") || gameQuit ? 0L : 1L, commands.stream().filter("terminate"::equals).count());
+            boolean canTerminate = !mode.equals("no-terminate") && !gameQuit;
+            var resumes = requests.stream().filter(r -> r.get("command").getAsString().equals("continue")).toList();
+            assertEquals(canTerminate && !stopDuringStartup ? 1 : 0, resumes.size());
+            if (withBreakpoint) {
+                int clear = commands.lastIndexOf("setBreakpoints");
+                assertTrue(clear > commands.indexOf("configurationDone") && clear < commands.indexOf("continue"));
+                var args = requests.get(clear).getAsJsonObject("arguments");
+                assertEquals(0, args.getAsJsonArray("breakpoints").size());
+                assertEquals(dir.resolve("control.lua").toString(), args.getAsJsonObject("source").get("path").getAsString());
+                assertEquals(1, manager.getBreakpoints(type).size());
+            }
+            if (!resumes.isEmpty()) {
+                assertEquals(1, resumes.getFirst().getAsJsonObject("arguments").get("threadId").getAsInt());
+                if (commands.contains("terminate")) assertTrue(commands.indexOf("continue") < commands.indexOf("terminate"));
+            }
+            assertEquals(canTerminate && !mode.equals("quit-on-continue") ? 1L : 0L, commands.stream().filter("terminate"::equals).count());
             assertEquals(mode.equals("exit-on-terminate") ? 0L : 1L, commands.stream().filter("disconnect"::equals).count());
             for (var request : requests) {
                 if (request.get("command").getAsString().equals("disconnect")) {

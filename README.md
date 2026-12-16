@@ -324,12 +324,19 @@ directory, save ZIP, config.ini and working directory. For testing, configure a
 separate Factorio write-data directory. Use **Debug** and set Factorio Lua
 breakpoints in the gutter. The debugger talks directly to `factorio --dap`.
 
-**Stop** first sends Factorio's graceful DAP `terminate` request, then disconnects
-when the game reports that the session has ended. Communication stays open until
-the process exits and its final output has been read. On macOS/Linux, adapter
-cleanup uses `SIGTERM`; a forced kill is reserved for an unresponsive process.
-Recovery is bounded: five seconds for termination, two for disconnect, and five
-after `SIGTERM`. This also applies when stopping at a breakpoint.
+If the debugger is paused, **Stop** clears the running game's line breakpoints
+and briefly resumes the stopped thread to avoid a
+[Factorio shutdown hang](https://forums.factorio.com/viewtopic.php?t=137219)
+observed since 2.1.22. IntelliJ keeps your breakpoints for the next session.
+Lua code can run briefly before FDE sends `terminate`. FDE waits up to one
+second each for breakpoint cleanup and the `continue` response. Running
+sessions go straight to `terminate`.
+
+FDE disconnects when the game reports that the session has ended and keeps
+communication open until the process exits and its final output has been read.
+The timeouts are five seconds for termination and two seconds for disconnect.
+On macOS and Linux, an unresponsive process gets five more seconds to exit
+after `SIGTERM` before FDE forces it to quit.
 
 When Factorio requests a restart after mod or startup-setting changes, the plugin
 waits for the old process to exit and starts a new debug session automatically.

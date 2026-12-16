@@ -14,11 +14,25 @@ All ten mod discovery and location tests also passed on Linux ARM64 in Docker. W
 
 On Apple silicon, standalone Factorio 2.1.27 loaded an unversioned symlink from the selected home's `mods` directory. A native DAP client hit line 13 in the external checkout's `control.lua`, verified the source path and evaluated `count + 1` as 42. See `build/test-work/mod-links-live/evidence/linked-source.jsonl`.
 
+## Native debugger shutdown
+
+Stopping at a Lua breakpoint reproduced a game-side hang in a standalone Python client. In Linux ARM64 Docker runs with a new save and a four-line mod, 2.1.21 exited normally. Every build from 2.1.22 through 2.1.27 was still running 15 seconds after sending `terminated`. The tests used a short benchmark because headless Factorio rejects the debugger with `--start-server`. See `build/test-work/dap-versions/report-runs/`.
+
+The [macOS 2.1.23 capture](PROFILING.md) and the 2.1.27 sample below show the same wait. In the Python client, sending `continue` before `terminate` allowed all seven Linux builds and standalone macOS 2.1.27 to exit normally. See [Factorio issue 137219](https://forums.factorio.com/viewtopic.php?t=137219).
+
+With the Java client and a breakpoint on every tick, 2.1.27 could pause again before processing `terminate`. FDE now clears the current adapter's line breakpoints before resuming a paused thread. An isolated Java harness loaded the packaged shutdown code on Linux ARM64 and hit the breakpoint on each of 2.1.21 through 2.1.27. All seven processes exited with code 0 in 56–93 ms after Stop. See `build/logs/dap-137219/linux/run-*-clear.log`.
+
+## Steam launch
+
 On Apple silicon, the macOS Steam edition of Factorio 2.1.27 (88162) accepted the native adapter's initialize and launch requests, hit the fixture mod's breakpoint, inspected variables, evaluated expressions and stepped into, out of and over Lua code. The same executable returned its version and advertised `--dap` in its help output.
 
 On Windows, the user confirmed that starting a debug session launched Factorio from the Steam installation. Breakpoint handling and shutdown remain unverified on Windows.
 
-The opt-in real-game test failed its process-exit assertion after the game reported `Goodbye` and sent `terminated`. A separate protocol run reproduced the hang. A macOS process sample showed the main thread joining the debug-adapter thread, which was waiting inside `LuaDebugAdapter::update`. Closing stdin after the disconnect request did not release it. Evidence is in `build/test-work/steam-debug-111/evidence/`. The regular suite passed all 92 tests with the opt-in game test skipped.
+Before the workaround, the opt-in real-game test failed its process-exit assertion after the game reported `Goodbye` and sent `terminated`. A separate protocol run reproduced the hang. A macOS process sample showed the main thread joining the debug-adapter thread, which was waiting inside `LuaDebugAdapter::update`. Closing stdin after the disconnect request did not release it. Evidence is in `build/test-work/steam-debug-111/evidence/`.
+
+With the workaround, the packaged plugin passed all 97 tests including the native protocol test. Both Steam launches hit the fixture breakpoint, stepped through Lua, cleared the session breakpoint, resumed, terminated and exited with code 0. See `build/test-work/dap-protocol/session-13241630047107272815/`. The test uses the plugin's shutdown code directly with the game. IntelliJ's Stop action is tested separately using a controlled adapter.
+
+All 31 Stop, restart and REPL tests passed on each of IDEA 2026.2 and 2026.3.1. The tests verify that IntelliJ keeps its breakpoint, running sessions receive no extra resume, and a missing cleanup response or failed resume cannot block termination. JetBrains Plugin Verifier reported compatibility on both IDEs with unchanged API findings. Results are in `build/logs/dap-137219/`.
 
 # FDE 1.1.0-dev
 

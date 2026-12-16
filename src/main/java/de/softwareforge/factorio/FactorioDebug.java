@@ -282,9 +282,13 @@ public final class FactorioDebug {
                         java.util.function.UnaryOperator<org.eclipse.lsp4j.jsonrpc.MessageConsumer> wrapper,
                         java.io.InputStream in,java.io.OutputStream out,java.util.concurrent.ExecutorService executor) {
                     var log=fileLog(process,trace);
-                    var delegate = super.createLauncher(FactorioProfiling.events(profiling, FactorioDapLog.route(log,trace,
+                    var events = FactorioProfiling.events(profiling, FactorioDapLog.route(log,trace,
                         text -> process.print(text,com.intellij.execution.ui.ConsoleViewContentType.SYSTEM_OUTPUT),
-                        error -> process.print(error,com.intellij.execution.ui.ConsoleViewContentType.ERROR_OUTPUT))),in,out,executor);
+                        error -> process.print(error,com.intellij.execution.ui.ConsoleViewContentType.ERROR_OUTPUT)));
+                    var delegate = super.createLauncher(consumer -> events.apply(message -> {
+                        shutdown.observe(message);
+                        consumer.consume(message);
+                    }),in,out,executor);
                     profiling.connect(method -> delegate.getRemoteEndpoint().request(method,
                             "startProfile".equals(method)
                                     ? Map.of("show_hook_events", false)
