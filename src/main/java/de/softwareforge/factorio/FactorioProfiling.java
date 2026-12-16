@@ -22,10 +22,10 @@ public final class FactorioProfiling {
     public static final String EXECUTOR_ID = "FactorioLuaProfiler";
     static final Key<FactorioProfileSession> SESSION = Key.create("factorio.profile.session");
 
-    static FactorioProfileSession install(DAPDebugProcess process) {
+    static FactorioProfileSession install(DAPDebugProcess process, Path dataDirectory) {
         var session = new FactorioProfileSession(path -> {
             process.print("Factorio profile saved: " + path + "\n", com.intellij.execution.ui.ConsoleViewContentType.SYSTEM_OUTPUT);
-            try { open(process.getProject(), Path.of(path)); }
+            try { open(process.getProject(), Path.of(path), dataDirectory); }
             catch (InvalidPathException failure) { error(process.getProject(), "Invalid profile path: " + path); }
         }, message -> error(process.getProject(), message), message -> {
             process.print(message + "\n", com.intellij.execution.ui.ConsoleViewContentType.SYSTEM_OUTPUT);
@@ -54,6 +54,9 @@ public final class FactorioProfiling {
     }
 
     static void open(Project project, Path file) {
+        open(project, file, FactorioToolchain.forProject(project).dataDirectory());
+    }
+    private static void open(Project project, Path file, Path dataDirectory) {
         ApplicationManager.getApplication().executeOnPooledThread(() -> {
             if (project.isDisposed()) return;
             if (!Files.isRegularFile(file) || !Files.isReadable(file)) { error(project, "Profile file is missing or unreadable: " + file); return; }
@@ -61,7 +64,7 @@ public final class FactorioProfiling {
                 if (project.isDisposed()) return;
                 FactorioSettings.get(project).lastProfileDirectory = file.toAbsolutePath().getParent().toString();
                 var viewers = FactorioProfileViewer.EP.getExtensionList();
-                if (!viewers.isEmpty()) viewers.getFirst().open(project, file);
+                if (!viewers.isEmpty()) viewers.getFirst().open(project, file, dataDirectory);
                 else NotificationGroupManager.getInstance().getNotificationGroup("Softwareforge Factorio")
                         .createNotification("Factorio profile saved", "IntelliJ's common Profiler module is unavailable. Snapshot: " + file, NotificationType.INFORMATION)
                         .addAction(NotificationAction.createSimple("Show snapshot", () -> com.intellij.ide.actions.RevealFileAction.openFile(file)))
@@ -115,7 +118,8 @@ public final class FactorioProfiling {
                     .withTitle("Open Factorio Profile").withFileFilter(file -> "cpuprofile".equals(file.getExtension()));
             String remembered = FactorioSettings.get(project).lastProfileDirectory;
             ApplicationManager.getApplication().executeOnPooledThread(() -> {
-                Path directory = defaultProfileDirectory(remembered);
+                Path preferred = FactorioToolchain.forProject(project).homeDirectory().resolve("script-output");
+                Path directory = remembered.isBlank() && Files.isDirectory(preferred) ? preferred : defaultProfileDirectory(remembered);
                 var selection = directory == null ? null : LocalFileSystem.getInstance().refreshAndFindFileByNioFile(directory);
                 ApplicationManager.getApplication().invokeLater(() -> {
                     if (!project.isDisposed()) FileChooser.chooseFile(descriptor, project, selection, file -> open(project, file.toNioPath()));

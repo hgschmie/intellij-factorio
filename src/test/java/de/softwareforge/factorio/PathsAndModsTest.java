@@ -26,6 +26,36 @@ class PathsAndModsTest {
         assertEquals(root.resolve("custom-docs"), settings.apiDocsDirectory());
     }
 
+    @Test void discoversStandaloneAndSecondarySteamLibraryOnce() throws Exception {
+        Path steam = Files.createDirectories(root.resolve("Steam/steamapps"));
+        Path library = Files.createDirectory(root.resolve("Steam Library"));
+        Files.writeString(steam.resolve("libraryfolders.vdf"), "\"libraryfolders\" { \"1\" { \"path\" \"" +
+            library.toString().replace("\\", "\\\\") + "\" } }");
+        for (String binary : new String[]{"bin/x64/factorio.exe", "bin/x64/factorio", "factorio.app/Contents/MacOS/factorio"}) {
+            Path direct = root.resolve("standalone").resolve(binary);
+            Path extra = library.resolve("steamapps/common/Factorio").resolve(binary);
+            Files.createDirectories(direct.getParent());
+            Files.createDirectories(extra.getParent());
+            Files.createFile(direct);
+            Files.createFile(extra);
+            var found = FactorioInstallation.discover(binary, java.util.List.of(root.resolve("standalone")),
+                java.util.List.of(steam.getParent(), library));
+            assertEquals(java.util.List.of(direct.toRealPath().toString(), extra.toRealPath().toString()),
+                found.stream().map(i -> i.factorio).toList());
+        }
+    }
+
+    @Test void portableHomeAndGameDataAreIndependentOfCustomDocumentation() throws Exception {
+        var paths = new FactorioToolchain.Paths();
+        paths.factorio = root.resolve("bin/x64/factorio").toString();
+        paths.apiDocs = root.resolve("unrelated/docs").toString();
+        Files.writeString(root.resolve("config-path.cfg"), "use-system-read-write-data-directories=false");
+        assertEquals(root, paths.homeDirectory());
+        assertEquals(root.resolve("data"), paths.dataDirectory());
+        paths.home = root.resolve("alternate-home").toString();
+        assertEquals(Path.of(paths.home), paths.homeDirectory());
+    }
+
     @Test void releasePreviewRedactsRemoteCredentials() {
         assertEquals("https://[redacted]@example.invalid/repo?token=[redacted]",ReleaseSummary.redactUrl("https://user:secret@example.invalid/repo?token=private"));
     }

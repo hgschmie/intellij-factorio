@@ -6,6 +6,7 @@ import com.intellij.openapi.module.Module;
 @State(name="FactorioMod", storages=@Storage(StoragePathMacros.MODULE_FILE))
 public final class FactorioModuleSettings implements PersistentStateComponent<FactorioModuleSettings.Data> {
     public static final class Data {
+        public String installationId = "";
         public boolean overrideDependencies;
         public String dependencies="";
         public boolean overridePackageConfig;

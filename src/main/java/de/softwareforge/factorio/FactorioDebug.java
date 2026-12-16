@@ -32,9 +32,39 @@ import javax.swing.*;
 
 public final class FactorioDebug {
     public static final String ID = "softwareforge.factorio.debug";
-    static String executable(DAPRunConfigurationOptions options, Project project) {
-        String override = options.getCommand();
-        return override == null || override.isBlank() ? FactorioToolchain.forProject(project).factorio : override;
+    static FactorioToolchain.Paths launchPaths(DAPRunConfigurationOptions options, Project project, String moduleName) {
+        var module = com.intellij.openapi.module.ModuleManager.getInstance(project).findModuleByName(moduleName);
+        var paths = FactorioToolchain.forModule(project, module);
+        if (options instanceof Options own) {
+            var catalog = FactorioToolchain.get().settings(project);
+            var selected = catalog.find(own.getInstallationId());
+            if (selected != null) paths = catalog.resolve(selected);
+        }
+        // Saved configurations with an explicit executable keep it until the user switches.
+        if (options.getCommand() != null && !options.getCommand().isBlank()) {
+            paths = new FactorioToolchain.Paths();
+            paths.factorio = options.getCommand();
+        }
+        return paths;
+    }
+
+    static void applyHome(Map<String, Object> launch, FactorioToolchain.Paths installation) {
+        // With no override, Factorio follows its own write-data configuration.
+        if (installation.home.isBlank()) return;
+        var args = (List<?>)launch.getOrDefault("factorioArgs", List.of());
+        Path home = installation.homeDirectory();
+        var resolved = new ArrayList<Object>(args);
+        addDefaultArgument(resolved, "--mod-directory", home.resolve("mods"));
+        Path config = home.resolve("config/config.ini");
+        if (Files.isRegularFile(config)) addDefaultArgument(resolved, "--config", config);
+        launch.put("factorioArgs", resolved);
+    }
+
+    private static void addDefaultArgument(List<Object> args, String option, Path path) {
+        if (args.stream().map(String::valueOf).noneMatch(a -> a.equals(option) || a.startsWith(option + "="))) {
+            args.add(option);
+            args.add(path.toString());
+        }
     }
 
     public static final class Type extends ConfigurationTypeBase {
@@ -47,6 +77,9 @@ public final class FactorioDebug {
         @Override public Class<? extends BaseState> getOptionsClass() { return Options.class; }
     }
     public static final class Options extends DAPRunConfigurationOptions {
+        private final StoredProperty<String> installationId = string("").provideDelegate(this,"installationId");
+        public String getInstallationId() { return Objects.toString(installationId.getValue(this),""); }
+        public void setInstallationId(String value) { installationId.setValue(this,value); }
         private final StoredProperty<Boolean> dapLogToFile = property(false).provideDelegate(this,"dapLogToFile");
         private final StoredProperty<String> dapLogDirectory = string("").provideDelegate(this,"dapLogDirectory");
         public boolean getDapLogToFile() { return dapLogToFile.getValue(this); }
@@ -85,14 +118,16 @@ public final class FactorioDebug {
         }
         @Override public void checkConfiguration() throws RuntimeConfigurationException {
             if (!modModule.isBlank() && FactorioModules.get(getProject()).mods().stream().noneMatch(m->m.module().equals(modModule))) throw new RuntimeConfigurationError("Factorio module is missing or invalid: " + modModule);
-            if (!Files.isExecutable(Path.of(executable(getOptions(), getProject())))) throw new RuntimeConfigurationError("Select an executable Factorio installation");
+            if (!Files.isExecutable(Path.of(launchPaths(getOptions(), getProject(), modModule).factorio))) throw new RuntimeConfigurationError("Select an executable Factorio installation");
             try { JsonParser.parseString(getLaunchConfiguration()).getAsJsonObject().getAsJsonArray("factorioArgs"); }
             catch (Exception e) { throw new RuntimeConfigurationError("Invalid Factorio launch arguments"); }
         }
     }
     public static final class Editor extends SettingsEditor<DAPRunConfiguration> {
         private final JComponent panel;
-        private final TextFieldWithBrowseButton executable,cwd,save,mods,config,logDirectory;
+        private final com.intellij.openapi.ui.ComboBox<FactorioInstallation> installation = new com.intellij.openapi.ui.ComboBox<>();
+        private FactorioInstallation legacy;
+        private final TextFieldWithBrowseButton cwd,save,mods,config,logDirectory;
         private final JCheckBox trace=new com.intellij.ui.components.JBCheckBox("Enable DAP logging");
         private final JCheckBox logToFile=new com.intellij.ui.components.JBCheckBox("Save DAP log to file");
         private final com.intellij.ui.components.JBTextArea extra = new com.intellij.ui.components.JBTextArea(3,36);
@@ -100,7 +135,6 @@ public final class FactorioDebug {
         private final Project project;
         public Editor(Project project) {
             this.project=project;
-            executable=FactorioForms.path(project,"Select Factorio Executable",false,"Use configured Factorio executable");
             cwd=FactorioForms.path(project,"Select Working Directory",true,"");
             save=FactorioForms.path(project,"Select Save ZIP",false,"Optional");
             mods=FactorioForms.path(project,"Select Mod Directory",true,"");
@@ -114,7 +148,7 @@ public final class FactorioDebug {
             module.addItem("");FactorioModules.get(project).mods().forEach(m->module.addItem(m.module()));
             module.addActionListener(e->FactorioModules.get(project).mods().stream().filter(m->m.module().equals(module.getSelectedItem())).findFirst().ifPresent(m->cwd.setText(m.root().toString())));
             var form=new FactorioForms.Form();
-            form.row("Mod module",FactorioForms.left(module));form.row("Factorio",executable);
+            form.row("Mod module",FactorioForms.left(module));form.row("Factorio installation", installation);
             form.row("Working directory",cwd);form.row("Save ZIP",save);form.row("Mod directory",mods);form.row("Config file",config);
             extra.setToolTipText("One argument per line");
             form.row("Additional arguments",new com.intellij.ui.components.JBScrollPane(extra));
@@ -136,7 +170,21 @@ public final class FactorioDebug {
             }
             updateLoggingControls();
             if(c instanceof Configuration own){ if(!own.modModule.isBlank() && java.util.stream.IntStream.range(0,module.getItemCount()).noneMatch(i->module.getItemAt(i).equals(own.modModule))) module.addItem(own.modModule); module.setSelectedItem(own.modModule); }
-            executable.setText(c.getCommand()); cwd.setText(c.getWorkingDirectory()); save.setText(""); mods.setText(""); config.setText("");
+            installation.removeAllItems();
+            var inherit = new FactorioInstallation();
+            inherit.name = "Use module or project installation";
+            installation.addItem(inherit);
+            var catalog = FactorioToolchain.get().settings(project);
+            catalog.installations.forEach(installation::addItem);
+            if (c instanceof Configuration own && catalog.find(own.getOptions().getInstallationId()) != null)
+                installation.setSelectedItem(catalog.find(own.getOptions().getInstallationId()));
+            legacy = null;
+            if (c.getCommand() != null && !c.getCommand().isBlank()) {
+                legacy = FactorioInstallation.create(c.getCommand(), c.getCommand());
+                installation.addItem(legacy);
+                installation.setSelectedItem(legacy);
+            }
+            cwd.setText(c.getWorkingDirectory()); save.setText(""); mods.setText(""); config.setText("");
             List<String> extras = new ArrayList<>();
             try {
                 JsonArray args=JsonParser.parseString(c.getLaunchConfiguration()).getAsJsonObject().getAsJsonArray("factorioArgs");
@@ -154,8 +202,14 @@ public final class FactorioDebug {
                 own.getOptions().setDapLogToFile(logToFile.isSelected());
                 own.getOptions().setDapLogDirectory(logDirectory.getText().trim());
             }
-            if(c instanceof Configuration own) own.modModule=Objects.toString(module.getSelectedItem(),"");
-            c.setServerId(ID); c.setCommand(executable.getText().trim()); c.setWorkingDirectory(cwd.getText().trim()); c.setDebugMode(DebugMode.LAUNCH);
+            var selected = (FactorioInstallation)installation.getSelectedItem();
+            if (c instanceof Configuration own) {
+                own.modModule = Objects.toString(module.getSelectedItem(), "");
+                own.getOptions().setInstallationId(selected == legacy ? "" : FactorioToolchainFields.selection(installation));
+                c.setCommand(selected != null && selected == legacy ? selected.factorio : "");
+            } else c.setCommand(selected == null ? "" : selected.factorio);
+            c.setServerId(ID);
+            c.setWorkingDirectory(cwd.getText().trim()); c.setDebugMode(DebugMode.LAUNCH);
             JsonObject launch=new JsonObject(); launch.addProperty("request","launch"); launch.addProperty("followSymlinks",true); launch.addProperty("hookDebugConsole",false);
             JsonArray args=new JsonArray();
             for(var pair:List.of(Map.entry("--load-game",save),Map.entry("--mod-directory",mods),Map.entry("--config",config))) if(!pair.getValue().getText().isBlank()) { args.add(pair.getKey()); args.add(pair.getValue().getText().trim()); }
@@ -180,7 +234,7 @@ public final class FactorioDebug {
         private final DAPRunConfigurationOptions settings;
         private final FactorioDebugVariables variables;
         private final String configurationName;
-        private final String executable;
+        private final FactorioToolchain.Paths installation;
         private final FactorioDapRestart restart = new FactorioDapRestart();
         private final Object restartData;
         private FactorioDebugProcessHandler handler;
@@ -188,7 +242,7 @@ public final class FactorioDebug {
         public Descriptor(DAPRunConfigurationOptions options, ExecutionEnvironment environment, DescriptorFactory factory) {
             super(options,environment,factory.getServerDefinition());
             settings=options;
-            executable=executable(options,environment.getProject());
+            installation = launchPaths(options, environment.getProject(), environment.getRunProfile() instanceof Configuration own ? own.modModule : "");
             variables=new FactorioDebugVariables(() -> FactorioSettings.get(environment.getProject()).hideDebugAddresses);
             setVariableSupport(variables);
             configurationName=environment.getRunProfile().getName();
@@ -205,13 +259,13 @@ public final class FactorioDebug {
         }
         private synchronized void closeFileLog() { if(dapLog!=null) dapLog.close(); }
         @Override public ProcessHandler startServer() throws com.intellij.execution.ExecutionException {
-            handler = new FactorioDebugProcessHandler(new GeneralCommandLine(executable,"--dap").withWorkDirectory(settings.getWorkingDirectory()).withCharset(java.nio.charset.StandardCharsets.UTF_8));
+            handler = new FactorioDebugProcessHandler(new GeneralCommandLine(installation.factorio,"--dap").withWorkDirectory(settings.getWorkingDirectory()).withCharset(java.nio.charset.StandardCharsets.UTF_8));
             handler.onStopRequested(restart::cancel);
             com.intellij.execution.process.ProcessTerminatedListener.attach(handler);
             return handler;
         }
         @Override public com.redhat.devtools.lsp4ij.dap.client.DAPClient createClient(DAPDebugProcess process, Map<String,Object> parameters, boolean debug, DebugMode mode, com.redhat.devtools.lsp4ij.settings.ServerTrace trace, com.redhat.devtools.lsp4ij.dap.client.DAPClient parent) {
-            var profiling = parent == null ? FactorioProfiling.install(process) : new FactorioProfileSession(path -> {}, message -> {});
+            var profiling = parent == null ? FactorioProfiling.install(process, installation.dataDirectory()) : new FactorioProfileSession(path -> {}, message -> {});
             var client = new com.redhat.devtools.lsp4ij.dap.client.DAPClient(process, parameters, debug, mode, trace, parent) {
                 private final java.util.concurrent.atomic.AtomicBoolean disposing = new java.util.concurrent.atomic.AtomicBoolean();
                 private final java.util.concurrent.CompletableFuture<Void> protocolClosed = new java.util.concurrent.CompletableFuture<>();
@@ -323,6 +377,7 @@ public final class FactorioDebug {
         @Override public Map<String,Object> getDapParameters() {
             var type = new com.google.gson.reflect.TypeToken<Map<String,Object>>(){}.getType();
             Map<String,Object> parameters=PathsAndMods.JSON.fromJson(settings.getLaunchConfiguration(),type);
+            applyHome(parameters, installation);
             // Also correct saved launch configurations from releases that forced this on.
             // Evaluation errors must return to the caller, without a nested exception stop.
             parameters.put("hookDebugConsole",false);

@@ -21,7 +21,7 @@ public class FactorioUiTest extends HeavyPlatformTestCase {
         var node=field(component,"Node:");
         assertTrue(node.getParent() instanceof TextFieldWithBrowseButton);
         node.setText("/edited/node");assertTrue(ui.isModified());assertEquals(oldNode,FactorioToolchain.forProject(getProject()).node);
-        ui.reset();assertFalse(ui.isModified());assertEquals(oldNode,node.getText());
+        ui.reset();assertFalse(ui.isModified());assertEquals(FactorioToolchain.get().settings(getProject()).node,node.getText());
         var config=field(component,"Package config:");config.setText("/project/package.json");
         ui.apply();assertEquals("/project/package.json",settings.packageConfig);assertFalse(ui.isModified());
         var path = field(component,"Command PATH:");
@@ -31,7 +31,9 @@ public class FactorioUiTest extends HeavyPlatformTestCase {
         path.setText("/custom/tools:/usr/bin:/bin");ui.apply();
         assertEquals("/custom/tools:/usr/bin:/bin",FactorioToolchain.forProject(getProject()).commandPath);
         assertFalse(ui.isModified());
-        path.setText("");ui.apply();ui.reset();
+        path.setText("");assertTrue(ui.isModified());
+        assertEquals("/custom/tools:/usr/bin:/bin",FactorioToolchain.forProject(getProject()).commandPath);
+        ui.apply();ui.reset();
         field(component,"Author name:").setText("Test Author");
         field(component,"Author email:").setText("author@example.com");
         assertEquals("",settings.publishAuthorName);ui.apply();
@@ -47,7 +49,7 @@ public class FactorioUiTest extends HeavyPlatformTestCase {
         assertFalse(children(component,JCheckBox.class).stream().anyMatch(c -> c.getText().equals("Include hook timing events")));
         var persisted=com.intellij.util.xmlb.XmlSerializer.serialize(settings);
         assertTrue(com.intellij.util.xmlb.XmlSerializer.deserialize(persisted,FactorioSettings.Data.class).hideDebugAddresses);
-        assertEquals(5,children(component,TextFieldWithBrowseButton.class).size());
+        assertEquals(3,children(component,TextFieldWithBrowseButton.class).size());
         render(component,"settings.png",760,850);
         for(var browse:children(component,TextFieldWithBrowseButton.class)) {
             assertTrue("Browse button is missing",children(browse,AbstractButton.class).stream().anyMatch(Component::isVisible));
@@ -67,7 +69,7 @@ public class FactorioUiTest extends HeavyPlatformTestCase {
         var configuration=new FactorioDebug.Configuration(getProject(),new FactorioDebug.Factory(type),"UI test");
         configuration.setLaunchConfiguration("{\"request\":\"launch\",\"factorioArgs\":[\"--load-game\",\"/save with spaces.zip\",\"--mod-directory\",\"/mods\",\"--config\",\"/config.ini\",\"--disable-audio\"]}");
         var editor=new FactorioDebug.Editor(getProject());editor.resetEditorFrom(configuration);
-        var component=editor.createEditor();assertEquals(6,children(component,TextFieldWithBrowseButton.class).size());
+        var component=editor.createEditor();assertEquals(5,children(component,TextFieldWithBrowseButton.class).size());
         assertEquals("/save with spaces.zip",field(component,"Save ZIP:").getText());
         editor.applyEditorTo(configuration);
         assertTrue(configuration.getLaunchConfiguration().contains("/save with spaces.zip"));
@@ -115,7 +117,7 @@ public class FactorioUiTest extends HeavyPlatformTestCase {
         return children(component,JLabel.class).stream().filter(l -> title.equals(l.getText())).map(JLabel::getLabelFor)
             .filter(JTextField.class::isInstance).map(JTextField.class::cast).findFirst().orElseThrow();
     }
-    private static <T> List<T> children(Component component,Class<T> type) {
+    static <T> List<T> children(Component component,Class<T> type) {
         var result=new ArrayList<T>();if(type.isInstance(component))result.add(type.cast(component));
         if(component instanceof Container container)for(var child:container.getComponents())result.addAll(children(child,type));
         return result;

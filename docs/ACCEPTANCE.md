@@ -1,3 +1,7 @@
+# FDE 1.1.0-dev
+
+The packaged plugin passed 91 unit tests and 75 IntelliJ platform tests on each of IDEA 2026.2 and 2026.3.1 on macOS. The opt-in real-game test was skipped. Platform tests cover settings migration, welcome-screen defaults, module imports, launch arguments and two modules using separate API and game data folders. Directory fixtures cover standalone and secondary Steam libraries for macOS, Windows and Linux. JetBrains Plugin Verifier reported compatibility on both IDE builds.
+
 # FDE 1.0.4-dev
 
 The packaged plugin passed 89 unit tests and 74 IDE tests on each of IntelliJ IDEA 2026.2 and 2026.3.1. The opt-in real-game test was skipped. The settings regression goes through the welcome-screen configurable, imports a mod with the existing-sources builder, changes the IDE toolchain and verifies inherited and explicitly overridden paths. JetBrains Plugin Verifier reported compatibility on both IDEs.

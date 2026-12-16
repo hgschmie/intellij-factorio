@@ -8,4 +8,5 @@ import java.nio.file.Path;
 public interface FactorioProfileViewer {
     ExtensionPointName<FactorioProfileViewer> EP = ExtensionPointName.create("de.softwareforge.factorio.profileViewer");
     void open(Project project, Path snapshot);
+    default void open(Project project, Path snapshot, Path dataDirectory) { open(project, snapshot); }
 }

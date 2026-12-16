@@ -175,14 +175,27 @@ multi-root modules are reported instead of selected arbitrarily.
 
 **Tools → Factorio → Configure Factorio Project** lists detected mods. Services
 start automatically for detected mods; explicit enable/disable is retained.
-In the development build, set **IDE Toolchain Defaults** once for Factorio, Node,
-the API docs folder, FMTK CLI and Command PATH. New projects and imported modules
-use these paths. To customize one project, choose **Edit Project Toolchain
-Overrides…** and enter only the paths that differ. Clearing a field restores
-inheritance for that path. Existing project-specific paths remain overrides.
-A blank Factorio field in a run configuration picks up the current executable
-on its next launch. Dependencies and package config have project defaults and
-optional module overrides.
+In the development build, choose **Installation** under **IDE Toolchain Defaults**.
+FDE looks for Steam and standalone installations on first use. **Detect installations**
+checks again, including secondary libraries recorded by Steam. Use **Add…** for
+another executable or a second profile with a different Factorio home.
+Each installation has a name, executable, API docs folder, game data folder and
+Factorio home (the folder containing `mods`, `saves` and `script-output`).
+Leave the directories blank to use their defaults. Moving the API docs does
+not change where FDE finds the game's Lua files. For a custom game configuration,
+enter its user data directory explicitly.
+
+New projects inherit the IDE selection and imported mod modules inherit the
+project selection. Use the **Project Defaults** selector or **Edit Module Overrides…**
+to pin a different installation. Switching the default updates all inheriting
+modules. Node, FMTK CLI and Command PATH apply IDE-wide.
+Run configurations follow the selected module and can select a named installation
+for an individual run. An explicit mod directory takes precedence over the
+installation's home. A custom home supplies its `mods` folder and, when present,
+its `config/config.ini` to the launch. Explicit run arguments take precedence.
+Existing IDE and project game paths migrate to named installations. Previously
+saved run executable overrides remain selectable.
+Dependencies and package config have project defaults and optional module overrides.
 Dependency paths are one per line; **Add…** opens a file/folder chooser.
 Select a module and click **Edit Module Overrides…** to customize its dependencies
 and package configuration. Changes stay staged until the parent Settings dialog

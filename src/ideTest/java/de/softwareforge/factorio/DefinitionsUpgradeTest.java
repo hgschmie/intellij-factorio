@@ -15,9 +15,10 @@ import java.util.concurrent.TimeUnit;
 
 /** Verifies that generator upgrades replace managed API libraries without editing existing caches. */
 public class DefinitionsUpgradeTest extends HeavyPlatformTestCase {
+    private FactorioToolchain.Catalog savedTools;
     @Override protected void tearDown() throws Exception {
         try { FactorioServerManager.get(getProject()).configure(List.of()); }
-        finally { super.tearDown(); }
+        finally { FactorioToolchain.get().loadState(savedTools); super.tearDown(); }
     }
 
     public void testGeneratorUpgradeRegeneratesManagedLibraryAndReusesUnchangedInputs() throws Exception {
@@ -36,10 +37,15 @@ public class DefinitionsUpgradeTest extends HeavyPlatformTestCase {
         Path docs = Files.createDirectories(tools.resolve("docs"));
         Files.writeString(docs.resolve("runtime-api.json"), "{\"application_version\":\"2.1.23\"}");
         Files.writeString(docs.resolve("prototype-api.json"), "{}");
-        settings.apiDocs = docs.toString();
+        savedTools = FactorioToolchain.get().getState();
+        var catalog = new FactorioToolchain.Catalog();
+        var install = FactorioInstallation.create("Test game", tools.resolve("bin/x64/factorio").toString());
+        install.apiDocs = docs.toString();
+        catalog.installations.add(install);
+        FactorioToolchain.get().loadState(catalog);
         Path cli = tools.resolve("generator.mjs");
         Files.writeString(cli, generator("before"));
-        settings.cli = cli.toString();
+        catalog.cli = cli.toString();
         Path before = generate(root);
         assertEquals("-- before\n", Files.readString(before.resolve("defines.lua")));
         assertEquals("2.1.23", Files.readString(before.getParent().getParent().resolve("complete")));
@@ -47,7 +53,7 @@ public class DefinitionsUpgradeTest extends HeavyPlatformTestCase {
         assertEquals("before\n", Files.readString(root.resolve("generations.log")));
 
         Path relocated = Files.copy(cli, tools.resolve("relocated.mjs"));
-        settings.cli = relocated.toString();
+        catalog.cli = relocated.toString();
         assertEquals(before, generate(root));
         assertEquals("before\n", Files.readString(root.resolve("generations.log")));
 
@@ -60,6 +66,29 @@ public class DefinitionsUpgradeTest extends HeavyPlatformTestCase {
         assertEquals("-- before\n", Files.readString(before.resolve("defines.lua")));
         assertEquals(after, generate(root));
         assertEquals("before\nafter!\n", Files.readString(root.resolve("generations.log")));
+
+        Path betaMod = Files.createDirectories(tools.resolve("beta-mod"));
+        Files.writeString(betaMod.resolve("info.json"), "{\"name\":\"beta-mod\",\"version\":\"0.1.0\",\"factorio_version\":\"2.1\"}");
+        var importer = new FactorioImport.Builder();
+        importer.setFileToImport(betaMod.toString());
+        var module = importer.commit(getProject(), null, null, null).getFirst();
+        var beta = FactorioInstallation.create("Beta", tools.resolve("beta/bin/x64/factorio").toString());
+        var betaDocs = Files.createDirectories(tools.resolve("beta-api"));
+        Files.writeString(betaDocs.resolve("runtime-api.json"), "{\"application_version\":\"2.1.24\"}");
+        Files.copy(docs.resolve("prototype-api.json"), betaDocs.resolve("prototype-api.json"));
+        beta.apiDocs = betaDocs.toString();
+        beta.data = Files.createDirectories(tools.resolve("separate-game-data")).toString();
+        catalog.installations.add(beta);
+        FactorioModuleSettings.get(module).installationId = beta.id;
+        FactorioModules.get(getProject()).refresh();
+        assertEquals(after, generate(root));
+        Path betaConfig = Definitions.cache(getProject()).resolve("language-servers/"
+            + ModLanguageScope.identity(root, betaMod.toRealPath()) + "/workspace/managed-emmy-config.json");
+        var betaLibraries = PathsAndMods.read(betaConfig).getAsJsonObject("workspace").getAsJsonArray("library");
+        assertEquals(beta.data, betaLibraries.get(1).getAsJsonObject().get("path").getAsString());
+        var betaLibrary = Path.of(betaLibraries.get(0).getAsString());
+        assertFalse(betaLibrary.equals(after));
+        assertEquals("2.1.24", Files.readString(betaLibrary.getParent().getParent().resolve("complete")));
     }
 
     private Path generate(Path root) throws Exception {

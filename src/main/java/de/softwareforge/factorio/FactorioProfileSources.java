@@ -16,6 +16,9 @@ import java.util.regex.Pattern;
 public final class FactorioProfileSources {
     private static final Pattern MOD = Pattern.compile("^__([^/]+)__/(.+)$");
     public static VirtualFile resolve(Project project, String source) {
+        return resolve(project, source, null);
+    }
+    private static VirtualFile resolve(Project project, String source, Path gameData) {
         if (project.isDisposed()) return null;
         String location = source.startsWith("@") ? source.substring(1) : source;
         if (location.isBlank() || location.equals("=[C]")) return null;
@@ -29,8 +32,8 @@ public final class FactorioProfileSources {
         if (Arrays.asList(relative.split("/")).contains("..")) return null;
         var registry = FactorioModules.get(project);
         for (var mod : registry.mods()) if (mod.name().equals(name)) return find(mod.root(), relative);
-        Path docs = FactorioToolchain.forProject(project).apiDocsDirectory();
-        var data = find(docs.getParent().resolve("data").resolve(name), relative);
+        if (gameData == null) gameData = FactorioToolchain.forProject(project).dataDirectory();
+        var data = find(gameData.resolve(name), relative);
         if (data != null) return data;
         var dependencies = new LinkedHashSet<Path>();
         dependencies.addAll(PathsAndMods.lines(FactorioSettings.get(project).dependencies));
@@ -66,6 +69,9 @@ public final class FactorioProfileSources {
     }
     /** Capture presentation strings once per import; renderers must not resolve PSI or files. */
     public static Map<FactorioProfile.Frame, String> displayNames(Project project, FactorioProfile profile, Runnable checkCancelled) {
+        return displayNames(project, profile, null, checkCancelled);
+    }
+    public static Map<FactorioProfile.Frame, String> displayNames(Project project, FactorioProfile profile, Path gameData, Runnable checkCancelled) {
         var sources = new HashMap<String, Map<Integer, String>>();
         var names = new HashMap<FactorioProfile.Frame, String>();
         for (var node : profile.nodes()) {
@@ -73,7 +79,7 @@ public final class FactorioProfileSources {
             var frame = node.frame();
             if (!(frame.name().isBlank() || frame.name().equals("(unknown)") || frame.name().equals("(anonymous)"))
                     || frame.nativeCall() || frame.source().isBlank() || frame.line() < 0 || names.containsKey(frame)) continue;
-            var declarations = sources.computeIfAbsent(frame.source(), source -> functionNames(project, source, checkCancelled));
+            var declarations = sources.computeIfAbsent(frame.source(), source -> functionNames(project, source, gameData, checkCancelled));
             var name = declarations.get(frame.line());
             if (name == null || name.isBlank()) {
                 var source = frame.source().replace('\\', '/');
@@ -83,8 +89,8 @@ public final class FactorioProfileSources {
         }
         return Map.copyOf(names);
     }
-    private static Map<Integer, String> functionNames(Project project, String source, Runnable checkCancelled) {
-        var file = resolve(project, source);
+    private static Map<Integer, String> functionNames(Project project, String source, Path gameData, Runnable checkCancelled) {
+        var file = resolve(project, source, gameData);
         if (file == null) return Map.of();
         return ReadAction.compute(() -> {
             if (project.isDisposed() || !file.isValid()) return Map.of();
@@ -118,10 +124,13 @@ public final class FactorioProfileSources {
         });
     }
     public static NavigatablePsiElement[] navigatables(Project project, FactorioProfile.Frame frame) {
-        return navigatables(project, frame, frame.name());
+        return navigatables(project, frame, frame.name(), null);
     }
     public static NavigatablePsiElement[] navigatables(Project project, FactorioProfile.Frame frame, String displayName) {
-        var file = resolve(project, frame.source());
+        return navigatables(project, frame, displayName, null);
+    }
+    public static NavigatablePsiElement[] navigatables(Project project, FactorioProfile.Frame frame, String displayName, Path gameData) {
+        var file = resolve(project, frame.source(), gameData);
         if (file == null || frame.line() < 0) return new NavigatablePsiElement[0];
         // The common profiler calls calcNavigatables on a background worker
         // without a read action. Keep PSI lookup protected at this boundary.

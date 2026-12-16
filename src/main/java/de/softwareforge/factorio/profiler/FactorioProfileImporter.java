@@ -13,6 +13,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Common-profiler integration, loaded only when the IDE supplies that module. */
 public final class FactorioProfileImporter implements ProfilerDumpParserProvider, FactorioProfileViewer {
+    private final Path gameData;
+    public FactorioProfileImporter() { this(null); }
+    private FactorioProfileImporter(Path gameData) { this.gameData = gameData; }
+
+    @Override public void open(Project project, Path snapshot, Path dataDirectory) {
+        new FactorioProfileImporter(dataDirectory).open(project, snapshot);
+    }
+
     @Override public String getId() { return "factorio.lua"; }
     @Override public String getName() { return "Factorio Lua"; }
     // Chrome CPU profiles have no reliable Factorio producer signature. A null
@@ -24,7 +32,7 @@ public final class FactorioProfileImporter implements ProfilerDumpParserProvider
             @Override public ProfilerDumpFileParsingResult parse(java.io.File file, com.intellij.openapi.progress.ProgressIndicator indicator) {
                 try {
                     var profile = FactorioProfile.read(file.toPath(), indicator::checkCanceled);
-                    return new Success(data(project, profile, file.toPath(), indicator::checkCanceled));
+                    return new Success(data(project, profile, file.toPath(), gameData, indicator::checkCanceled));
                 } catch (java.io.IOException e) { return new Failure("Cannot read Factorio profile: " + e.getMessage()); }
             }
         };
@@ -35,17 +43,17 @@ public final class FactorioProfileImporter implements ProfilerDumpParserProvider
                 snapshot.toFile(), this, new AtomicInteger()).open();
     }
     public static SamplingProfilerData data(Project project, FactorioProfile profile) {
-        return data(project, profile, null, com.intellij.openapi.progress.ProgressManager::checkCanceled);
+        return data(project, profile, null, null, com.intellij.openapi.progress.ProgressManager::checkCanceled);
     }
-    private static SamplingProfilerData data(Project project, FactorioProfile profile, Path snapshot, Runnable checkCancelled) {
-        var names = FactorioProfileSources.displayNames(project, profile, checkCancelled);
+    private static SamplingProfilerData data(Project project, FactorioProfile profile, Path snapshot, Path gameData, Runnable checkCancelled) {
+        var names = FactorioProfileSources.displayNames(project, profile, gameData, checkCancelled);
         var modules = new FactorioProfileModules(profile, FactorioModules.get(project).mods(), checkCancelled);
         var styles = FactorioProfileColors.create(profile, modules, checkCancelled);
         var frames = new HashMap<FactorioProfile.Frame, LuaFrame>();
         for (var entry : styles.entrySet()) {
             checkCancelled.run();
             var frame = entry.getKey();
-            frames.put(frame, new LuaFrame(frame, names.getOrDefault(frame, frame.name()), entry.getValue()));
+            frames.put(frame, new LuaFrame(frame, names.getOrDefault(frame, frame.name()), entry.getValue(), gameData));
         }
         var renderer = new BaseCallStackElementRenderer() {
             @Override public String getText(BaseCallStackElement element) {
@@ -181,21 +189,23 @@ public final class FactorioProfileImporter implements ProfilerDumpParserProvider
     public static final class LuaFrame extends BaseCallStackElement {
         final FactorioProfile.Frame frame;
         final String displayName;
+        final Path gameData;
         // Native comparisons reuse one renderer for frames from both imports.
         // Keep presentation with the frame, without affecting its raw identity.
         final FactorioProfileColors.Style style;
         public LuaFrame(FactorioProfile.Frame frame) { this(frame, frame.name()); }
         public LuaFrame(FactorioProfile.Frame frame, String displayName) {
-            this(frame, displayName, FactorioProfileColors.fallback(frame));
+            this(frame, displayName, FactorioProfileColors.fallback(frame), null);
         }
-        private LuaFrame(FactorioProfile.Frame frame, String displayName, FactorioProfileColors.Style style) {
+        private LuaFrame(FactorioProfile.Frame frame, String displayName, FactorioProfileColors.Style style, Path gameData) {
+            this.gameData = gameData;
             this.frame = frame; this.displayName = displayName; this.style = style;
         }
         @Override public String fullName() { return displayName + " — " + location(); }
         String location() { return frame.nativeCall() ? "Native" : frame.source().replaceFirst("^@", "") + (frame.line() >= 0 ? ":" + (frame.line() + 1) : ""); }
         @Override public boolean isNavigatable() { return !frame.nativeCall() && !frame.source().isBlank() && frame.line() >= 0; }
         @Override public com.intellij.psi.NavigatablePsiElement[] calcNavigatables(Project project) {
-            return FactorioProfileSources.navigatables(project, frame, displayName);
+            return FactorioProfileSources.navigatables(project, frame, displayName, gameData);
         }
         @Override public boolean equals(Object other) { return other instanceof LuaFrame f && frame.equals(f.frame); }
         @Override public int hashCode() { return frame.hashCode(); }

@@ -68,8 +68,7 @@ public final class FactorioModules implements Disposable {
         try {
             refresh();
             var s=FactorioSettings.get(project);
-            var paths = FactorioToolchain.forProject(project);
-            String fingerprint=snapshot.toString()+s.serviceMode+paths.node+paths.factorio+paths.apiDocs+paths.cli+s.dependencies+s.libraryIgnoreDir+s.libraryIgnoreGlobs+mods().stream().map(m->m.root()+dependencies(m)).toList();
+            String fingerprint=snapshot.toString()+s.serviceMode+s.dependencies+s.libraryIgnoreDir+s.libraryIgnoreGlobs+mods().stream().map(m->List.of(m.root(), dependencies(m), PathsAndMods.JSON.toJson(FactorioToolchain.forModule(project,module(m))))).toList();
             if(fingerprint.equals(previousFingerprint))return;
             for(String error:errors()) FactorioActions.report(project,error,true);
             var manager=FactorioServerManager.get(project);

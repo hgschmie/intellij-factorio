@@ -22,17 +22,24 @@ import java.util.function.BooleanSupplier;
 /** Exercises the registered definitions, real child processes, and workspace boundaries. */
 public class PerModServersTest extends HeavyPlatformTestCase {
     private Path temporary;
+    private FactorioToolchain.Catalog savedTools;
     @Override protected void setUp() throws Exception {
         super.setUp();
         temporary=Files.createTempDirectory(Files.createDirectories(Path.of(System.getProperty("factorio.test.work"))),"server-manager-");
         Files.createDirectories(Toolkit.root(getProject()));
         var settings=FactorioSettings.get(getProject());
         settings.serviceMode="DISABLED";
-        settings.cli=System.getProperty("factorio.test.toolkitCli");
+        savedTools = FactorioToolchain.get().getState();
+        var tools = new FactorioToolchain.Catalog();
+        tools.cli = System.getProperty("factorio.test.toolkitCli");
+        Path docs = Path.of(System.getProperty("factorio.test.apiDocs"));
+        var installation = FactorioInstallation.create("Test game", docs.getParent().resolve("bin/x64/factorio").toString());
+        tools.installations.add(installation);
+        FactorioToolchain.get().loadState(tools);
     }
     @Override protected void tearDown() throws Exception {
         try { FactorioServerManager.get(getProject()).configure(List.of()); }
-        finally { super.tearDown(); }
+        finally { FactorioToolchain.get().loadState(savedTools); super.tearDown(); }
     }
     private Path mod(String name,String member) throws Exception {
         Path root=Files.createDirectories(temporary.resolve(name));
