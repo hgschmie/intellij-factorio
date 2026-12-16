@@ -32,6 +32,13 @@ import javax.swing.*;
 
 public final class FactorioDebug {
     public static final String ID = "softwareforge.factorio.debug";
+    static GeneralCommandLine adapterCommand(String executable, String workingDirectory) {
+        return new GeneralCommandLine(executable, "--dap")
+            .withEnvironment(FactorioInstallation.GAME_ENVIRONMENT)
+            .withWorkDirectory(workingDirectory)
+            .withCharset(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
     static FactorioToolchain.Paths launchPaths(DAPRunConfigurationOptions options, Project project, String moduleName) {
         var module = com.intellij.openapi.module.ModuleManager.getInstance(project).findModuleByName(moduleName);
         var paths = FactorioToolchain.forModule(project, module);
@@ -259,7 +266,7 @@ public final class FactorioDebug {
         }
         private synchronized void closeFileLog() { if(dapLog!=null) dapLog.close(); }
         @Override public ProcessHandler startServer() throws com.intellij.execution.ExecutionException {
-            handler = new FactorioDebugProcessHandler(new GeneralCommandLine(installation.factorio,"--dap").withWorkDirectory(settings.getWorkingDirectory()).withCharset(java.nio.charset.StandardCharsets.UTF_8));
+            handler = new FactorioDebugProcessHandler(adapterCommand(installation.factorio, settings.getWorkingDirectory()));
             handler.onStopRequested(restart::cancel);
             com.intellij.execution.process.ProcessTerminatedListener.attach(handler);
             return handler;

@@ -7,6 +7,8 @@ import java.util.regex.Pattern;
 
 /** A named game installation. Empty directory overrides follow the selected executable. */
 public final class FactorioInstallation {
+    // Steam needs the game ID to keep a direct launch attached to the caller's stdio.
+    static final Map<String, String> GAME_ENVIRONMENT = Map.of("SteamAppId", "427520");
     public String id = "", name = "", factorio = "", apiDocs = "", data = "", home = "";
 
     static FactorioInstallation create(String name, String binary) {

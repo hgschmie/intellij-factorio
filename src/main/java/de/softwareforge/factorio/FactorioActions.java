@@ -41,8 +41,8 @@ public final class FactorioActions {
                 Processes.get(p).run(List.of(s.node,"-e", CommandEnvironment.TOOL_PATHS),Toolkit.root(p),Map.of(),indicator,log);
                 // FMTK exposes its version in help; its "version" command edits a mod.
                 Processes.get(p).run(Toolkit.command(p,"--help"),Toolkit.root(p),Map.of(),indicator,log);
-                Processes.get(p).run(List.of(s.factorio,"--version"),Toolkit.root(p),Map.of(),indicator,log);
-                String help=Processes.get(p).run(List.of(s.factorio,"--help"),Toolkit.root(p),Map.of(),indicator,log);
+                Processes.get(p).run(List.of(s.factorio,"--version"),Toolkit.root(p),FactorioInstallation.GAME_ENVIRONMENT,indicator,log);
+                String help=Processes.get(p).run(List.of(s.factorio,"--help"),Toolkit.root(p),FactorioInstallation.GAME_ENVIRONMENT,indicator,log);
                 if(!help.contains("--dap"))throw new IllegalStateException("This Factorio executable does not advertise native --dap support");
             });
         }

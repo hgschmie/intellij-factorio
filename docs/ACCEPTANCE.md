@@ -1,3 +1,11 @@
+# FDE 1.1.1-dev
+
+On Apple silicon, the macOS Steam edition of Factorio 2.1.27 (88162) accepted the native adapter's initialize and launch requests, hit the fixture mod's breakpoint, inspected variables, evaluated expressions and stepped into, out of and over Lua code. The same executable returned its version and advertised `--dap` in its help output.
+
+On Windows, the user confirmed that starting a debug session launched Factorio from the Steam installation. Breakpoint handling and shutdown remain unverified on Windows.
+
+The opt-in real-game test failed its process-exit assertion after the game reported `Goodbye` and sent `terminated`. A separate protocol run reproduced the hang. A macOS process sample showed the main thread joining the debug-adapter thread, which was waiting inside `LuaDebugAdapter::update`. Closing stdin after the disconnect request did not release it. Evidence is in `build/test-work/steam-debug-111/evidence/`. The regular suite passed all 92 tests with the opt-in game test skipped.
+
 # FDE 1.1.0-dev
 
 The packaged plugin passed 91 unit tests and 75 IntelliJ platform tests on each of IDEA 2026.2 and 2026.3.1 on macOS. The opt-in real-game test was skipped. Platform tests cover settings migration, welcome-screen defaults, module imports, launch arguments and two modules using separate API and game data folders. Directory fixtures cover standalone and secondary Steam libraries for macOS, Windows and Linux. JetBrains Plugin Verifier reported compatibility on both IDE builds.

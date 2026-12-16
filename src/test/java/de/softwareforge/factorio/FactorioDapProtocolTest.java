@@ -24,7 +24,7 @@ class FactorioDapProtocolTest {
             var logPath=new CompletableFuture<Path>();var errors=new CopyOnWriteArrayList<Exception>();
             var log=new FactorioDapLog(() -> output,"Factorio probe",logPath::complete,errors::add);
             String executable=Objects.requireNonNullElse(System.getenv("FACTORIO_EXECUTABLE"),"/Applications/factorio.app/Contents/MacOS/factorio");
-            var process=new ProcessBuilder(executable,"--dap").directory(fixture.toFile())
+            var process=FactorioDebug.adapterCommand(executable,fixture.toString()).toProcessBuilder()
                 .redirectError(output.resolve("stderr-"+cycle+".txt").toFile()).start();
             var executor=Executors.newCachedThreadPool();
             Future<?> listening=null;

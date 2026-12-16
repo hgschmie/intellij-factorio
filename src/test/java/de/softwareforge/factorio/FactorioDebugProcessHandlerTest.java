@@ -7,6 +7,12 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FactorioDebugProcessHandlerTest {
+    @Test void adapterSuppliesFactoriosSteamIdForManuallySelectedExecutables() throws Exception {
+        var command = FactorioDebug.adapterCommand("/custom/install/factorio", ".").toProcessBuilder();
+        assertEquals(java.util.List.of("/custom/install/factorio", "--dap"), command.command());
+        assertEquals("427520", command.environment().get("SteamAppId"));
+    }
+
     @Test void keepsInputOpenForGracefulTermination() throws Exception {
         var handler = new FactorioDebugProcessHandler(new GeneralCommandLine("/bin/sh", "-c", "read request; exit 0"));
         var requested = new java.util.concurrent.atomic.AtomicBoolean();
