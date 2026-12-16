@@ -1,8 +1,8 @@
 # Factorio Development Environment (FDE)
 
 Factorio mod development for IntelliJ IDEA, implemented in Java under
-`de.softwareforge.factorio`. Release 1.0.2 supports IntelliJ IDEA 2026.2 and
-2026.3 on macOS with Apple silicon. [Release notes and downloads](https://github.com/hgschmie/intellij-factorio/releases/tag/v1.0.2).
+`de.softwareforge.factorio`. Release 1.1.1 supports IntelliJ IDEA 2026.2 and
+2026.3 on macOS with Apple silicon. [Release notes and downloads](https://github.com/hgschmie/intellij-factorio/releases/tag/v1.1.1).
 
 The bundled Factorio Modding Tool Kit (FMTK) describes the geometry and colors the
 game returns and the coordinate and color forms it accepts. It also distinguishes
@@ -147,10 +147,11 @@ See [development layout](docs/DEVELOPMENT_LAYOUT.md) for all paths.
 
 ## Install and configure
 
-In **Settings → Plugins → Install Plugin from Disk**, install LSP4IJ 0.30.3,
-EmmyLua2 0.30.0-228 and FDE 1.0.2, then restart IntelliJ. The EmmyLua2 ZIP
+Install official LSP4IJ 0.30.3. In **Settings → Plugins → Install Plugin from Disk**,
+install [EmmyLua2 0.30.0-228 and FDE 1.1.1](https://github.com/hgschmie/intellij-factorio/releases/tag/v1.1.1),
+then restart IntelliJ. If you have the 1.0.2 plugin pair, update only FDE. The EmmyLua2 ZIP
 includes the customized analyzer for x86_64 and arm64 on macOS, Linux and Windows.
-[Installation guide and downloads](https://factorio-fde.software-forge.com/install.html).
+[Installation guide](https://factorio-fde.software-forge.com/install.html).
 
 LSP4IJ 0.30.3 includes the workspace diagnostic pulls and cache notifications used
 by the Factorio Problems tab. Development builds use the release specified in `lsp4ij.lock`.
@@ -175,7 +176,7 @@ multi-root modules are reported instead of selected arbitrarily.
 
 **Tools → Factorio → Configure Factorio Project** lists detected mods. Services
 start automatically for detected mods; explicit enable/disable is retained.
-In the development build, choose **Installation** under **IDE Toolchain Defaults**.
+Choose **Installation** under **IDE Toolchain Defaults**.
 FDE looks for Steam and standalone installations on first use. **Detect installations**
 checks again, including secondary libraries recorded by Steam. Use **Add…** for
 another executable or a second profile with a different Factorio home.
@@ -307,12 +308,9 @@ imported functions still report duplicate fields.
 Use **Regenerate Factorio API Definitions** after correcting toolchain settings.
 Legacy active-mod settings remain usable until that root is attached as a module.
 
-The development build now uses EmmyLua2
-`0.30.0-142-IDEA262-patched-modules`, whose macOS arm64 server fixes colliding
-short imports and named cross-mod imports across attached roots. Build it with
-`../upstream/Intellij-EmmyLua2-worktrees/patched-build/scripts/build-module-patch.sh` first. `emmy-analyzer.lock`
-pins the server source revision; build and isolated-profile preparation check
-that pin. Other platform binaries use upstream 0.25.1 without the local resolver patch.
+EmmyLua2 `0.30.0-228` includes the fixes for colliding short imports and named
+cross-mod imports across attached roots on all six platforms. The build and
+isolated-profile preparation check the server revision in `emmy-analyzer.lock`.
 See [acceptance status](docs/ACCEPTANCE.md) for client completion limitations.
 
 Locale keys and changelog support run alongside EmmyLua2. A **Restart Factorio
@@ -451,8 +449,7 @@ The reusable protocol fixture at `../dev/fixtures/protocol` is copied into
 `FACTORIO_TEST_ROOT` can override that fixture/evidence root. `EMMY_LS` selects
 the analyzer binary for language-service tests without replacing the isolated
 IDE installation. See
-[acceptance status](docs/ACCEPTANCE.md) before treating this development build as
-ready for regular use.
+[acceptance status](docs/ACCEPTANCE.md) for tested configurations and limitations.
 
 ### Command PATH
 

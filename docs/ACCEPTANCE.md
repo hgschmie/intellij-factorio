@@ -1,4 +1,6 @@
-# FDE 1.1.1-dev
+# FDE 1.1.1
+
+On Apple silicon, the release ZIP passed 96 unit tests with IntelliJ IDEA 2026.2. The opt-in desktop game test was skipped. All 85 integration tests passed on both IDEA 2026.2 and 2026.3.1. JetBrains Plugin Verifier reported compatibility on both IDEs with unchanged API findings. All 198 compiled classes and the bundled FMTK files match the final development ZIP. EmmyLua2 0.30.0-228 is unchanged from 1.0.2. See `build/logs/release-1.1.1/` and the [release notes and downloads](releases/1.1.1.md).
 
 ## Mod locations and links
 
@@ -21,6 +23,8 @@ Stopping at a Lua breakpoint reproduced a game-side hang in a standalone Python 
 The [macOS 2.1.23 capture](PROFILING.md) and the 2.1.27 sample below show the same wait. In the Python client, sending `continue` before `terminate` allowed all seven Linux builds and standalone macOS 2.1.27 to exit normally. See [Factorio issue 137219](https://forums.factorio.com/viewtopic.php?t=137219).
 
 With the Java client and a breakpoint on every tick, 2.1.27 could pause again before processing `terminate`. FDE now clears the current adapter's line breakpoints before resuming a paused thread. An isolated Java harness loaded the packaged shutdown code on Linux ARM64 and hit the breakpoint on each of 2.1.21 through 2.1.27. All seven processes exited with code 0 in 56–93 ms after Stop. See `build/logs/dap-137219/linux/run-*-clear.log`.
+
+On Linux ARM64, headless Factorio 2.1.28 (88205) still hung in three out of three runs when stopped at a breakpoint without the workaround. With the 1.1.1 release JAR, the game hit the breakpoint and exited with code 0 in 105 ms after Stop. See `build/test-work/dap-versions/retest-2.1.28/results.txt` and `build/logs/release-1.1.1/linux/stop.log`.
 
 ## Steam launch
 
