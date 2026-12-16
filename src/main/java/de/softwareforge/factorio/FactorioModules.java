@@ -1,6 +1,8 @@
 package de.softwareforge.factorio;
 
+import com.intellij.ide.projectView.ProjectView;
 import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.module.Module;
@@ -22,6 +24,7 @@ public final class FactorioModules implements Disposable {
     private final Project project;
     private final Alarm alarm=new Alarm(Alarm.ThreadToUse.POOLED_THREAD,this);
     private volatile ModDiscovery.Result snapshot=new ModDiscovery.Result(List.of(),List.of());
+    private volatile Map<Path, ModLocation> locations = Map.of();
     private String previousFingerprint="";
     private boolean started;
     public FactorioModules(Project project) { this.project=project; }
@@ -30,6 +33,15 @@ public final class FactorioModules implements Disposable {
     public List<String> errors() { return snapshot.errors(); }
     public ModDiscovery.Mod containing(Path path) { return ModDiscovery.containing(mods(),path); }
     public Module module(ModDiscovery.Mod mod) { return ModuleManager.getInstance(project).findModuleByName(mod.module()); }
+    ModLocation location(Module module, VirtualFile root) {
+        if (locations.isEmpty()) return null;
+        if (module != null) {
+            return locations.values().stream().filter(l -> l.mod().module().equals(module.getName())).findFirst().orElse(null);
+        }
+        if (root == null || !root.isDirectory() || !root.isInLocalFileSystem()) return null;
+        String path = root.getCanonicalPath();
+        return path == null ? null : locations.get(Path.of(path));
+    }
     public String dependencies(ModDiscovery.Mod mod) {
         Module m=module(mod); var s=m==null?null:FactorioModuleSettings.get(m);
         return s!=null&&s.overrideDependencies?s.dependencies:FactorioSettings.get(project).dependencies;
@@ -62,6 +74,23 @@ public final class FactorioModules implements Disposable {
         }
         if(candidates.isEmpty()) candidates.add(new ModDiscovery.Candidate(project.getName(),Toolkit.root(project)));
         snapshot=ModDiscovery.discover(candidates);
+        refreshLocations();
+    }
+
+    // Project tree renderers use this snapshot without probing the filesystem on the UI thread.
+    private void refreshLocations() {
+        var updated = new HashMap<Path, ModLocation>();
+        for (var mod : mods()) {
+            var owner = module(mod);
+            if (owner == null) continue;
+            var paths = FactorioToolchain.forModule(project, owner);
+            updated.put(mod.root(), ModLocation.inspect(mod, paths.modsDirectory()));
+        }
+        if (locations.equals(updated)) return;
+        locations = Map.copyOf(updated);
+        ApplicationManager.getApplication().invokeLater(() -> {
+            if (!project.isDisposed()) ProjectView.getInstance(project).refresh();
+        }, project.getDisposed());
     }
     private synchronized void reconcile() {
         if(project.isDisposed())return;

@@ -1,5 +1,19 @@
 # FDE 1.1.1-dev
 
+## Mod locations and links
+
+The packaged plugin passed 96 unit tests with the opt-in game test skipped, plus all 77 platform tests on each of IntelliJ IDEA 2026.2 and 2026.3.1. JetBrains Plugin Verifier reported compatibility on both builds with the same API findings as 1.1.0-dev. Results are in `build/logs/mod-links-final/`.
+
+The red badge build passed 96 unit tests with the opt-in game test skipped and ten focused platform tests on each of IDEA 2026.2 and 2026.3.1 on macOS. The Project view renderer tests check **In mods folder**, link and unlink transitions, occupied names and mismatched folder names. A separate test checks the tooltip for an invalid home and for an external source when linking is unavailable. All four badges rendered identically across the two IDEs in light and dark themes. Plugin Verifier found no changes in API usage warnings on either IDE. See `build/logs/mod-location-error/`.
+
+On Windows, IDEA 2026.3.1 with the earlier three-badge build showed green badges on both correctly named modules under a custom home's `mods` folder. A misnamed folder showed the expected name from `info.json`. Switching back to the inherited Steam installation refreshed all four modules. The external module had an inline warning but its hover said **Not linked**. The red badge build moves the reason and expected path into the tooltip.
+
+After installing the revised ZIP on Windows and restarting IDEA 2026.3.1, IntelliJ confirmed the FDE update. The external `fde-hand-crank_0.1.0` module displayed a red exclamation badge in place of the empty circle. The user hovered over the module and confirmed the error message looked correct.
+
+All ten mod discovery and location tests also passed on Linux ARM64 in Docker. Windows uses direct folders.
+
+On Apple silicon, standalone Factorio 2.1.27 loaded an unversioned symlink from the selected home's `mods` directory. A native DAP client hit line 13 in the external checkout's `control.lua`, verified the source path and evaluated `count + 1` as 42. See `build/test-work/mod-links-live/evidence/linked-source.jsonl`.
+
 On Apple silicon, the macOS Steam edition of Factorio 2.1.27 (88162) accepted the native adapter's initialize and launch requests, hit the fixture mod's breakpoint, inspected variables, evaluated expressions and stepped into, out of and over Lua code. The same executable returned its version and advertised `--dap` in its help output.
 
 On Windows, the user confirmed that starting a debug session launched Factorio from the Steam installation. Breakpoint handling and shutdown remain unverified on Windows.

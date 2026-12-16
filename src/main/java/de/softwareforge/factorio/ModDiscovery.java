@@ -11,7 +11,7 @@ public final class ModDiscovery {
         @Override public String toString() { return name + " — " + module + " (" + root + ")"; }
     }
     public record Result(List<Mod> mods, List<String> errors) {}
-    public static Mod read(String module, Path root) throws Exception {
+    public static Mod read(String module, Path root) throws IOException {
         root=root.toRealPath();
         var info=PathsAndMods.read(root.resolve("info.json"));
         String name=info.get("name").getAsString(), version=info.get("version").getAsString(), target=info.get("factorio_version").getAsString();
@@ -36,7 +36,7 @@ public final class ModDiscovery {
         return mods.stream().filter(m->path.startsWith(m.root())).max(Comparator.comparingInt(m->m.root().getNameCount())).orElse(null);
     }
     /** Unsaved/deleted files still belong to a mod when an ancestor is a symlink. */
-    private static Path resolveExistingParent(Path file) {
+    static Path resolveExistingParent(Path file) {
         Path absolute=file.toAbsolutePath(), parent=absolute;
         var missing=new ArrayDeque<Path>();
         while(parent!=null) {

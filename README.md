@@ -189,10 +189,50 @@ New projects inherit the IDE selection and imported mod modules inherit the
 project selection. Use the **Project Defaults** selector or **Edit Module Overrides…**
 to pin a different installation. Switching the default updates all inheriting
 modules. Node, FMTK CLI and Command PATH apply IDE-wide.
+
+### Make a mod available to Factorio
+
+FDE uses the `mods` folder in the module's selected **Factorio home**.
+For example, if `info.json` declares `"name": "my-mod"`, the game should
+find `<Factorio home>/mods/my-mod/info.json`.
+
+- On any platform, develop directly in `mods/my-mod`. If the folder name
+  differs from `info.json`, hover over the red badge to see the expected name.
+- On macOS and Linux, you can keep the source elsewhere. In the **Project**
+  tool window, right-click the mod module or its root folder and choose
+  **Link mod**. FDE creates a symbolic link named `my-mod` in `mods`.
+  The name stays the same across mod versions.
+  Choose **Unlink mod** to remove the link and keep the source files.
+
+**Recommended Windows setup.** Give your development installation a
+**Factorio home** such as `C:\FactorioDev`. Keep all your mod checkouts in
+its `mods` folder, for example `C:\FactorioDev\mods\my-mod\info.json`.
+Import each checkout as a separate module and leave **Mod directory** blank
+in the run configuration. FDE appends `mods` to the home path automatically.
+This setup needs no symbolic links.
+
+Hover over the module in the Project view to see its status and the path
+Factorio expects. The badge on the gear shows where the source is available.
+
+| Badge | Status |
+| --- | --- |
+| Solid green circle | **In mods folder** |
+| Green circle with a chain | **Linked** |
+| Empty circle | **Not linked** on macOS or Linux |
+| Red circle with an exclamation mark | **Location error**. Hover for the reason and expected path. |
+
+The red badge flags a mismatched folder name, a name already taken by another
+folder, file or link, or an invalid Factorio home. On Windows it also flags
+sources outside the selected home's `mods` folder.
+A green badge does not confirm the mod is enabled in the game.
+Links belong to one Factorio home. After changing installations, check the
+badge and link the mod in the new home if needed.
+
 Run configurations follow the selected module and can select a named installation
-for an individual run. An explicit mod directory takes precedence over the
-installation's home. A custom home supplies its `mods` folder and, when present,
-its `config/config.ini` to the launch. Explicit run arguments take precedence.
+for an individual run. A **Mod directory** override changes the folder for that
+run only. The Project view badges always follow the module's installation.
+A custom home also supplies its `config/config.ini`
+when present. Explicit run arguments take precedence.
 Existing IDE and project game paths migrate to named installations. Previously
 saved run executable overrides remain selectable.
 Dependencies and package config have project defaults and optional module overrides.

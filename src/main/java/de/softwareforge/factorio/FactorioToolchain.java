@@ -37,6 +37,10 @@ public final class FactorioToolchain implements PersistentStateComponent<Factori
         Path homeDirectory() {
             return home.isBlank() ? FactorioInstallation.defaultHome(factorio) : Path.of(home);
         }
+
+        Path modsDirectory() {
+            return homeDirectory().resolve("mods");
+        }
     }
 
     public static final class Catalog extends Paths {

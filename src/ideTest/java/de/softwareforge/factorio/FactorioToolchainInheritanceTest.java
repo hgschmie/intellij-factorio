@@ -1,12 +1,25 @@
 package de.softwareforge.factorio;
 
+import com.intellij.ide.projectView.PresentationData;
+import com.intellij.ide.projectView.ViewSettings;
+import com.intellij.ide.projectView.impl.ProjectViewRenderer;
+import com.intellij.ide.projectView.impl.nodes.PsiDirectoryNode;
+import com.intellij.openapi.actionSystem.*;
+import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
 import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.project.ProjectManager;
+import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.util.Disposer;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.PsiManager;
 import com.intellij.testFramework.HeavyPlatformTestCase;
+import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.util.xmlb.XmlSerializer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import javax.swing.Icon;
+import javax.swing.JTree;
+import javax.swing.tree.DefaultMutableTreeNode;
 
 public class FactorioToolchainInheritanceTest extends HeavyPlatformTestCase {
     private final FactorioInstallation initial = FactorioInstallation.create("Stable", "");
@@ -27,7 +40,8 @@ public class FactorioToolchainInheritanceTest extends HeavyPlatformTestCase {
         });
 
         Path installation = Files.createTempDirectory(Files.createDirectories(Path.of(System.getProperty("factorio.test.work"))), "factorio-install-");
-        modRoot = Files.createDirectory(installation.resolve("existing-mod"));
+        initial.home = installation.resolve("local-home").toString();
+        modRoot = Files.createDirectories(Path.of(initial.home, "mods", "existing-mod"));
         Files.writeString(modRoot.resolve("info.json"), "{\"name\":\"imported-mod\",\"version\":\"0.1.0\",\"factorio_version\":\"2.1\"}");
         initial.apiDocs = installation.resolve("custom-docs").toString();
         initial.factorio = installation.resolve("bin/x64/factorio.exe").toString();
@@ -54,6 +68,137 @@ public class FactorioToolchainInheritanceTest extends HeavyPlatformTestCase {
     }
 
     @Override protected boolean isCreateDirectoryBasedProject() { return true; }
+
+    public void testDirectModBadgeUsesInheritedHome() throws Exception {
+        var project = getProject();
+        FactorioSettings.get(project).serviceMode = "DISABLED";
+        Path source = Files.move(modRoot, modRoot.resolveSibling("imported-mod"));
+        var builder = new FactorioImport.Builder();
+        builder.setFileToImport(source.toString());
+        var module = builder.commit(project, null, null, null).getFirst();
+        FactorioModules.get(project).refresh();
+        var root = ModuleRootManager.getInstance(module).getContentRoots()[0];
+        assertModBadge(root, FactorioIcons.MOD_IN_FOLDER, "In mods folder", source);
+    }
+
+    public void testModContextActionsAndBadgesFollowTheModuleInstallation() throws Exception {
+        if (!ModLinkAction.supported()) return;
+        var project = getProject();
+        FactorioSettings.get(project).serviceMode = "DISABLED";
+        var builder = new FactorioImport.Builder();
+        builder.setFileToImport(modRoot.toString());
+        var module = builder.commit(project, null, null, null).getFirst();
+        FactorioModuleSettings.get(module).installationId = beta.id;
+        var registry = FactorioModules.get(project);
+        registry.refresh();
+        var root = ModuleRootManager.getInstance(module).getContentRoots()[0];
+        var context = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project)
+            .add(CommonDataKeys.VIRTUAL_FILE, root).build();
+        var moduleContext = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project)
+            .add(LangDataKeys.MODULE_CONTEXT, module).build();
+        var fileContext = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project)
+            .add(CommonDataKeys.VIRTUAL_FILE, root.findChild("info.json")).add(LangDataKeys.MODULE, module).build();
+        var actions = ActionManager.getInstance();
+        var link = actions.getAction("SoftwareforgeFactorio.LinkMod");
+        var unlink = actions.getAction("SoftwareforgeFactorio.UnlinkMod");
+        assertFalse(menu(link, fileContext).getPresentation().isVisible());
+        assertFalse(menu(unlink, context).getPresentation().isVisible());
+        assertTrue(menu(link, moduleContext).getPresentation().isEnabledAndVisible());
+        var entry = Path.of(beta.home, "mods", "imported-mod");
+        assertModBadge(root, FactorioIcons.MOD_NOT_LINKED, "Not linked", entry);
+
+        link.actionPerformed(menu(link, context));
+        waitForLocation(root, ModLocation.State.LINKED);
+        assertTrue(Files.isSymbolicLink(entry));
+        assertTrue(Files.isSameFile(entry, modRoot));
+        assertModBadge(root, FactorioIcons.MOD_LINKED, "Linked", entry);
+        assertFalse(menu(link, context).getPresentation().isVisible());
+        assertTrue(menu(unlink, context).getPresentation().isEnabledAndVisible());
+        unlink.actionPerformed(menu(unlink, moduleContext));
+        waitForLocation(root, ModLocation.State.EXTERNAL);
+        assertFalse(Files.exists(entry, java.nio.file.LinkOption.NOFOLLOW_LINKS));
+        assertTrue(Files.isRegularFile(modRoot.resolve("info.json")));
+        assertModBadge(root, FactorioIcons.MOD_NOT_LINKED, "Not linked", entry);
+
+        Files.createDirectory(entry);
+        assertFalse(menu(link, context).getPresentation().isVisible());
+        assertFalse(menu(unlink, context).getPresentation().isVisible());
+        waitForLocation(root, ModLocation.State.OCCUPIED);
+        assertModError(modPresentation(root), "Mod name already in use", entry);
+
+        FactorioModuleSettings.get(module).installationId = "";
+        registry.refresh();
+        assertModError(modPresentation(root), "Folder name must match imported-mod in info.json", modRoot.resolveSibling("imported-mod"));
+        assertFalse(menu(link, context).getPresentation().isVisible());
+        assertFalse(menu(unlink, context).getPresentation().isVisible());
+    }
+
+    public void testExternalModWithoutLinkSupportShowsTheLocationErrorOnHover() throws Exception {
+        var mod = ModDiscovery.read("imported-mod", modRoot);
+        var outside = ModLocation.inspect(mod, Path.of(beta.home, "mods"));
+        var data = new PresentationData();
+        data.setPresentableText(mod.name());
+        ModLocationDecorator.decorateLocation(data, outside, false);
+        assertModError(data, "Outside the mods folder", outside.entry());
+        assertEquals(mod.name(), data.getPresentableText());
+        assertTrue(data.getColoredText().isEmpty());
+
+        var invalid = ModLocation.inspect(mod, modRoot.resolve("mods"));
+        ModLocationDecorator.decorateLocation(data, invalid, true);
+        assertModError(data, "Invalid Factorio home", invalid.entry());
+        assertTrue(data.getColoredText().isEmpty());
+    }
+
+    public void testLaunchUsesTheDetectedPortableModsDirectory() throws Exception {
+        var portable = modRoot.getParent().getParent();
+        Files.writeString(portable.resolve("config-path.cfg"), "use-system-read-write-data-directories=false");
+        var settings = new FactorioToolchain.Paths();
+        settings.factorio = portable.resolve("bin/x64/factorio").toString();
+        var launch = new java.util.HashMap<String, Object>();
+        FactorioDebug.applyHome(launch, settings);
+        assertEquals(java.util.List.of("--mod-directory", portable.resolve("mods").toString()), launch.get("factorioArgs"));
+    }
+
+    private static AnActionEvent menu(AnAction action, DataContext context) {
+        var event = AnActionEvent.createEvent(action, context, action.getTemplatePresentation().clone(),
+            ActionPlaces.PROJECT_VIEW_POPUP, ActionUiKind.POPUP, null);
+        action.update(event);
+        return event;
+    }
+
+    private void waitForLocation(VirtualFile root, ModLocation.State expected) throws Exception {
+        var registry = FactorioModules.get(getProject());
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+        while (registry.location(null, root).state() != expected && System.nanoTime() < deadline) {
+            PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+            Thread.sleep(20);
+        }
+        assertEquals(expected, registry.location(null, root).state());
+    }
+
+    private PresentationData modPresentation(VirtualFile root) {
+        var directory = PsiManager.getInstance(getProject()).findDirectory(root);
+        var node = new PsiDirectoryNode(getProject(), directory, ViewSettings.DEFAULT);
+        node.update();
+        var renderer = new ProjectViewRenderer();
+        renderer.getTreeCellRendererComponent(new JTree(), new DefaultMutableTreeNode(node), false, false, false, 0, false);
+        assertEquals(node.getPresentation().getTooltip(), renderer.getToolTipText());
+        return node.getPresentation();
+    }
+
+    private void assertModBadge(VirtualFile root, Icon badge, String status, Path entry) {
+        var data = modPresentation(root);
+        assertSame(badge, data.getIcon(false));
+        assertEquals(status + " — " + entry, data.getTooltip());
+        assertTrue(data.getPresentableText().contains(root.getName()));
+        assertFalse(data.getColoredText().stream().anyMatch(part -> part.getText().trim().equalsIgnoreCase(status)));
+    }
+
+    private void assertModError(PresentationData data, String reason, Path entry) {
+        assertSame(FactorioIcons.MOD_LOCATION_ERROR, data.getIcon(false));
+        assertEquals(reason + ". Factorio expects " + entry, data.getTooltip());
+        assertFalse(data.getColoredText().stream().anyMatch(part -> part.getText().contains(reason)));
+    }
 
     public void testLegacyPathsBecomeNamedInstallations() {
         var old = new FactorioToolchain.Catalog();

@@ -9,6 +9,75 @@ import static org.junit.jupiter.api.Assertions.*;
 class ModDiscoveryTest {
     @TempDir Path root;
     private Path mod(String dir,String name) throws Exception {Path p=root.resolve(dir);ModSkeleton.create(p,new ModSkeleton.Metadata(name,name,"Test","","2.1"));return p;}
+
+    @Test void onlyDirectSourcesMustUseTheModName() throws Exception {
+        Path mods = root.resolve("home/mods");
+        var direct = ModDiscovery.read("a", mod("home/mods/first", "first"));
+        var mismatch = ModDiscovery.read("b", mod("home/mods/checkout", "second"));
+        Path alias = Files.createSymbolicLink(root.resolve("home-alias"), mods.getParent());
+        assertEquals(ModLocation.State.DIRECT, ModLocation.inspect(direct, alias.resolve("mods")).state());
+        var wrong = ModLocation.inspect(mismatch, mods);
+        assertEquals(ModLocation.State.WRONG_NAME, wrong.state());
+        assertEquals(mods.resolve("second"), wrong.entry());
+        assertThrows(java.io.IOException.class, () -> wrong.setLinked(true));
+        assertFalse(Files.exists(wrong.entry()));
+    }
+
+    @Test void externalLinkUsesOnlyInfoNameAndSurvivesVersionChanges() throws Exception {
+        Path mods = root.resolve("game home/mods");
+        var mod = ModDiscovery.read("module", mod("repo with spaces", "my-mod"));
+        var location = ModLocation.inspect(mod, mods);
+        assertEquals(ModLocation.State.EXTERNAL, location.state());
+        location.setLinked(true);
+        Path link = mods.resolve("my-mod");
+        assertTrue(Files.isSymbolicLink(link));
+        assertTrue(Files.isSameFile(mod.root(), link));
+        assertFalse(Files.exists(mods.resolve("my-mod_0.1.0")));
+        var linked = ModLocation.inspect(ModDiscovery.read("module", link), mods);
+        assertEquals(ModLocation.State.LINKED, linked.state());
+        Path info = mod.root().resolve("info.json");
+        Files.writeString(info, Files.readString(info).replace("0.1.0", "0.2.0"));
+        linked.setLinked(false);
+        assertFalse(Files.exists(link, LinkOption.NOFOLLOW_LINKS));
+        assertTrue(Files.isRegularFile(info));
+    }
+
+    @Test void preservesOtherEntriesEvenIfTheyReplaceTheLinkAfterSelection() throws Exception {
+        Path mods = Files.createDirectories(root.resolve("home/mods"));
+        var mod = ModDiscovery.read("module", mod("source", "my-mod"));
+        var external = ModLocation.inspect(mod, mods);
+        Path entry = external.entry();
+        Files.createSymbolicLink(entry, mods.relativize(mod.root()));
+        var linked = ModLocation.inspect(mod, mods);
+        assertEquals(ModLocation.State.LINKED, linked.state());
+        Files.delete(entry);
+        Path other = root.resolve("other");
+        Files.createSymbolicLink(entry, other);
+        assertEquals(ModLocation.State.OCCUPIED, ModLocation.inspect(mod, mods).state());
+        assertThrows(java.io.IOException.class, () -> external.setLinked(true));
+        assertThrows(java.io.IOException.class, () -> linked.setLinked(false));
+        Files.createDirectory(other);
+        assertThrows(java.io.IOException.class, () -> linked.setLinked(false));
+        assertEquals(other, Files.readSymbolicLink(entry));
+        Files.delete(entry);
+        Files.createDirectory(entry);
+        assertThrows(java.io.IOException.class, () -> linked.setLinked(false));
+        assertThrows(java.io.IOException.class, () -> external.setLinked(true));
+        assertTrue(Files.isDirectory(entry));
+    }
+
+    @Test void rejectsRecursiveLinksAndStaleModNames() throws Exception {
+        var mod = ModDiscovery.read("module", mod("source", "my-mod"));
+        var recursive = ModLocation.inspect(mod, mod.root().resolve("home/mods"));
+        assertEquals(ModLocation.State.INVALID_HOME, recursive.state());
+        assertThrows(java.io.IOException.class, () -> recursive.setLinked(true));
+        var external = ModLocation.inspect(mod, root.resolve("mods"));
+        Path info = mod.root().resolve("info.json");
+        Files.writeString(info, Files.readString(info).replace("my-mod", "renamed"));
+        assertThrows(java.io.IOException.class, () -> external.setLinked(true));
+        assertFalse(Files.exists(root.resolve("mods")));
+    }
+
     @Test void findsExternalRootsAndKeepsLocalContextSeparate() throws Exception {
         Path a=mod("outside-a/mod","a"),b=mod("outside-b/mod","b");
         var result=ModDiscovery.discover(List.of(new ModDiscovery.Candidate("a",a),new ModDiscovery.Candidate("b",b)));

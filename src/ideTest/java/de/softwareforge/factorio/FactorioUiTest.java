@@ -1,6 +1,7 @@
 package de.softwareforge.factorio;
 
 import com.intellij.openapi.ui.TextFieldWithBrowseButton;
+import com.intellij.openapi.util.IconLoader;
 import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.openapi.actionSystem.ActionManager;
 import javax.swing.*;
@@ -103,6 +104,23 @@ public class FactorioUiTest extends HeavyPlatformTestCase {
         assertFalse(restored.getOptions().getDapLogToFile());
         assertEquals(FactorioDebug.Options.defaultLogDirectory(),restored.getOptions().logDirectory());
     }
+    public void testModBadgesFitProjectTreeIcons() throws Exception {
+        var panel = new JPanel(new GridLayout(2, 4));
+        for (boolean dark : new boolean[]{false, true}) {
+            for (var badge : List.of(FactorioIcons.MOD_NOT_LINKED, FactorioIcons.MOD_LINKED,
+                    FactorioIcons.MOD_IN_FOLDER, FactorioIcons.MOD_LOCATION_ERROR)) {
+                var icon = IconLoader.getDarkIcon(badge, dark);
+                assertEquals(16, icon.getIconWidth());
+                assertEquals(16, icon.getIconHeight());
+                var label = new JLabel(icon);
+                label.setOpaque(true);
+                label.setBackground(dark ? new Color(0x1E1F22) : new Color(0xF7F8FA));
+                panel.add(label);
+            }
+        }
+        render(panel, "mod-badges.png", 128, 64);
+    }
+
     public void testFactorioIconsAndWizard() throws Exception {
         assertEquals(16,FactorioIcons.FACTORIO.getIconWidth());assertEquals(16,FactorioIcons.FACTORIO.getIconHeight());
         assertSame(FactorioIcons.FACTORIO,new FactorioWizard.Type().getNodeIcon(false));

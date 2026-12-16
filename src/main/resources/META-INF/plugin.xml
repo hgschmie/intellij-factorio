@@ -28,6 +28,7 @@
     <moduleType id="SOFTWAREFORGE_FACTORIO_MOD" implementationClass="de.softwareforge.factorio.FactorioWizard$Type"/>
     <moduleService serviceImplementation="de.softwareforge.factorio.FactorioModuleSettings"/>
     <postStartupActivity implementation="de.softwareforge.factorio.FactorioModules$Startup"/>
+    <projectViewNodeDecorator implementation="de.softwareforge.factorio.ModLocationDecorator"/>
     <projectConfigurable id="de.softwareforge.factorio.settings" displayName="Factorio Development Environment" instance="de.softwareforge.factorio.FactorioConfigurable"/>
     <completion.contributor language="Lua" implementationClass="de.softwareforge.factorio.FreshLocaleCompletion" order="first, before LSPCompletionContributor"/>
     <iconMapper mappingFile="FdeIconMappings.json"/>
@@ -44,6 +45,12 @@
     <languageLevelProvider implementation="de.softwareforge.factorio.FactorioLuaLanguageLevel"/>
   </extensions>
   <actions>
+    <action id="SoftwareforgeFactorio.LinkMod" class="de.softwareforge.factorio.ModLinkAction$Link" text="Link mod">
+      <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+    </action>
+    <action id="SoftwareforgeFactorio.UnlinkMod" class="de.softwareforge.factorio.ModLinkAction$Unlink" text="Unlink mod">
+      <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+    </action>
     <action id="SoftwareforgeFactorio.ProfileStart" class="de.softwareforge.factorio.FactorioProfiling$Start">
       <add-to-group group-id="XDebugger.ToolWindow.TopToolbar" anchor="last"/>
       <add-to-group group-id="XDebugger.ToolWindow.TopToolbar3" anchor="last"/>

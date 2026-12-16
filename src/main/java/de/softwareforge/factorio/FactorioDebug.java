@@ -56,14 +56,13 @@ public final class FactorioDebug {
     }
 
     static void applyHome(Map<String, Object> launch, FactorioToolchain.Paths installation) {
-        // With no override, Factorio follows its own write-data configuration.
-        if (installation.home.isBlank()) return;
         var args = (List<?>)launch.getOrDefault("factorioArgs", List.of());
-        Path home = installation.homeDirectory();
         var resolved = new ArrayList<Object>(args);
-        addDefaultArgument(resolved, "--mod-directory", home.resolve("mods"));
-        Path config = home.resolve("config/config.ini");
-        if (Files.isRegularFile(config)) addDefaultArgument(resolved, "--config", config);
+        addDefaultArgument(resolved, "--mod-directory", installation.modsDirectory());
+        if (!installation.home.isBlank()) {
+            Path config = installation.homeDirectory().resolve("config/config.ini");
+            if (Files.isRegularFile(config)) addDefaultArgument(resolved, "--config", config);
+        }
         launch.put("factorioArgs", resolved);
     }
 
@@ -144,7 +143,7 @@ public final class FactorioDebug {
             this.project=project;
             cwd=FactorioForms.path(project,"Select Working Directory",true,"");
             save=FactorioForms.path(project,"Select Save ZIP",false,"Optional");
-            mods=FactorioForms.path(project,"Select Mod Directory",true,"");
+            mods=FactorioForms.path(project,"Select Mod Directory",true,"Use the mods folder in Factorio home");
             config=FactorioForms.path(project,"Select Factorio Configuration",false,"Optional config.ini");
             logDirectory=FactorioForms.path(project,"Select DAP Log Output Folder",true,Options.defaultLogDirectory().toString());
             trace.setToolTipText("Verbose protocol messages in the debug console, or only in a file when saving is enabled. Applies to the next session.");
@@ -385,6 +384,7 @@ public final class FactorioDebug {
             var type = new com.google.gson.reflect.TypeToken<Map<String,Object>>(){}.getType();
             Map<String,Object> parameters=PathsAndMods.JSON.fromJson(settings.getLaunchConfiguration(),type);
             applyHome(parameters, installation);
+            parameters.putIfAbsent("followSymlinks",true);
             // Also correct saved launch configurations from releases that forced this on.
             // Evaluation errors must return to the caller, without a nested exception stop.
             parameters.put("hookDebugConsole",false);
