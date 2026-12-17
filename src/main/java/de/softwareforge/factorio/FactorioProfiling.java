@@ -30,7 +30,8 @@ public final class FactorioProfiling {
         }, message -> error(process.getProject(), message), message -> {
             process.print(message + "\n", com.intellij.execution.ui.ConsoleViewContentType.SYSTEM_OUTPUT);
             if (!process.getProject().isDisposed()) NotificationGroupManager.getInstance().getNotificationGroup("Softwareforge Factorio")
-                    .createNotification("Factorio profiling", message, NotificationType.INFORMATION).notify(process.getProject());
+                    .createNotification("Factorio profiling", FactorioActions.notificationText(message), NotificationType.INFORMATION)
+                    .notify(process.getProject());
         });
         process.getProcessHandler().putUserData(SESSION, session);
         return session;
@@ -66,7 +67,8 @@ public final class FactorioProfiling {
                 var viewers = FactorioProfileViewer.EP.getExtensionList();
                 if (!viewers.isEmpty()) viewers.getFirst().open(project, file, dataDirectory);
                 else NotificationGroupManager.getInstance().getNotificationGroup("Softwareforge Factorio")
-                        .createNotification("Factorio profile saved", "IntelliJ's common Profiler module is unavailable. Snapshot: " + file, NotificationType.INFORMATION)
+                        .createNotification("Factorio profile saved", FactorioActions.notificationText(
+                            "IntelliJ's common Profiler module is unavailable. Snapshot: " + file), NotificationType.INFORMATION)
                         .addAction(NotificationAction.createSimple("Show snapshot", () -> com.intellij.ide.actions.RevealFileAction.openFile(file)))
                         .notify(project);
             });
@@ -74,7 +76,7 @@ public final class FactorioProfiling {
     }
     static void error(Project project, String message) {
         if (!project.isDisposed()) NotificationGroupManager.getInstance().getNotificationGroup("Softwareforge Factorio")
-                .createNotification("Factorio profiling", message, NotificationType.ERROR).notify(project);
+                .createNotification("Factorio profiling", FactorioActions.notificationText(message), NotificationType.ERROR).notify(project);
     }
     private static Path defaultProfileDirectory(String remembered) {
         Path home = Path.of(System.getProperty("user.home"));

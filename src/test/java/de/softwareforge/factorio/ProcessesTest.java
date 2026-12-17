@@ -27,8 +27,26 @@ class ProcessesTest {
     }
     @Test void redactsSecretsAndReportsNonzeroExit() throws Exception {
         var runner=new Processes();var log=new StringBuilder();
-        var error=assertThrows(java.io.IOException.class,()->runner.run(List.of("/bin/sh","-c","echo \"$FACTORIO_UPLOAD_API_KEY\"; exit 7"),root,Map.of("FACTORIO_UPLOAD_API_KEY","fake-secret"),indicator(),log::append));
-        assertFalse(log.toString().contains("fake-secret"));assertTrue(log.toString().contains("[redacted]"));assertTrue(error.getMessage().contains("exit 7"));
+        var error = assertThrows(Processes.CommandFailed.class, () -> runner.run(
+            List.of("/bin/sh", "-c", "echo \"$FACTORIO_UPLOAD_API_KEY\"; echo 'To https://me:secret@host/mod?token=private' >&2; exit 7"),
+            root, Map.of("FACTORIO_UPLOAD_API_KEY", "fake-secret"), indicator(), log::append));
+        assertEquals("[redacted]\nTo https://[redacted]@host/mod?token=[redacted]\n", log.toString());
+        assertEquals(log.toString(), error.output);
+        assertTrue(error.getMessage().contains("exit 7"));
+    }
+    @Test void noisyFailureKeepsRedactedOutputOutOfTheNotification() {
+        var runner = new Processes();
+        var log = new StringBuilder();
+        var error = assertThrows(Processes.CommandFailed.class, () -> runner.run(
+            List.of("/bin/sh", "-c", "echo \"<error>&$FACTORIO_UPLOAD_API_KEY\"; printf '%2100000s' end; exit 9"),
+            root, Map.of("FACTORIO_UPLOAD_API_KEY", "test-secret"), indicator(), log::append));
+        assertTrue(log.toString().endsWith("end\n"));
+        assertFalse(log.toString().contains("test-secret"));
+        assertTrue(error.output.startsWith("<error>&[redacted]"));
+        assertEquals(2_000_000, error.output.length());
+        assertEquals("Command failed (exit 9).", error.getMessage());
+        assertEquals("a &lt;b&gt; &amp; c", FactorioActions.notificationText("a <b> & c"));
+        assertTrue(FactorioActions.notificationText("x".repeat(10000)).length() < 510);
     }
     @Test void commandPathControlsExecutableLookupAndChildTools() throws Exception {
         Path tools = Files.createDirectories(root.resolve("custom tools"));

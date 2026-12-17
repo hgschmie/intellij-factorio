@@ -433,11 +433,34 @@ package option controls the full Publish workflow; it does not disable this
 explicit synchronization action. **Upload Mod ZIP** has a separate confirmation
 for the selected existing archive, while **Publish** describes the full release.
 
-Portal credentials are stored in IntelliJ PasswordSafe. They are supplied to
-child processes through the environment, never command arguments or project
-settings. Publishing may create commits/tags, push and update the portal. A
-failure after an upload requires inspecting the release and repository before
-retrying; there is no automatic retry or rollback.
+The first portal operation asks for an API key. In 1.1.2-dev, choose the
+**with New Key…** option in the confirmation to replace a saved key. FDE
+stores a new key in IntelliJ Password Safe only after the command succeeds.
+The key is shared by all projects in the IDE. To remove it, choose
+**Tools → Factorio → Forget Mod Portal API Key…**. FDE passes the key to FMTK
+through the `FACTORIO_UPLOAD_API_KEY` environment variable.
+
+With `no_portal_upload`, **Publish** skips the key prompt and leaves the saved
+key in Password Safe. If a custom `publish` or `postpublish` script uploads the
+mod, choose **Publish with Portal Key…** instead. FMTK shares the key with all
+package hooks it runs, so use this option only with scripts you trust.
+
+**Publish Mod…** checks the working tree, release tag and push destination.
+It stops for uncommitted changes, an existing release tag or a failed Git
+check. The confirmation accepts named remotes, direct push URLs and local
+paths such as `repos/mod.git`. A named remote takes precedence over a
+relative path with the same name. Relative paths must point to a Git
+repository and are resolved from the working tree root, even if the
+mod is in a subdirectory.
+FDE masks URL credentials in the preview and Git error messages. If the mod
+is outside a Git repository, the confirmation explains that FMTK skips the
+Git steps.
+
+FMTK can create a commit and tag before an upload fails. Check the repository
+and Mod Portal before retrying. FDE does not roll back or retry automatically.
+Use **Open log** in a failed command's notification to inspect the output.
+For automatic setup failures, **Open latest log** shows the most recent
+command failure for that project. A retry replaces this log.
 
 For package commit/tag configuration, select an existing FMTK JSON config file
 in project settings. The CLI reads it through `FMTK_CONFIG`.

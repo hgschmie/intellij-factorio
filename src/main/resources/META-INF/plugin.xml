@@ -79,6 +79,7 @@
       <action id="SoftwareforgeFactorio.Upload" class="de.softwareforge.factorio.FactorioActions$Upload" text="Upload Mod ZIP…"/>
       <action id="SoftwareforgeFactorio.Details" class="de.softwareforge.factorio.FactorioActions$Details" text="Synchronize Mod Portal Details…"/>
       <action id="SoftwareforgeFactorio.Publish" class="de.softwareforge.factorio.FactorioActions$Publish" text="Publish Mod…"/>
+      <action id="SoftwareforgeFactorio.ForgetPortalKey" class="de.softwareforge.factorio.FactorioActions$ForgetPortalKey" text="Forget Mod Portal API Key…"/>
     </group>
   </actions>
 </idea-plugin>

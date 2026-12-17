@@ -97,13 +97,13 @@ public abstract class ModLinkAction extends DumbAwareAction {
                     location.setLinked(link);
                     LocalFileSystem.getInstance().refreshNioFiles(List.of(location.entry().getParent()), true, false, null);
                     String message = link ? "Linked " + location.mod().name() + " at " : "Removed mod link at ";
-                    FactorioActions.report(project, message + StringUtil.escapeXmlEntities(location.entry().toString()), false);
+                    FactorioActions.report(project, message + location.entry(), false);
                 } catch (ProcessCanceledException cancelled) {
                     throw cancelled;
                 } catch (IOException | RuntimeException error) {
                     String message = link ? "Could not link " : "Could not unlink ";
                     FactorioActions.report(project, message + location.mod().name() + ". " +
-                        StringUtil.escapeXmlEntities(StringUtil.notNullize(error.getMessage(), "Check the mod and Factorio home.")), true);
+                        StringUtil.notNullize(error.getMessage(), "Check the mod and Factorio home."), true);
                 } finally {
                     registry.schedule();
                 }

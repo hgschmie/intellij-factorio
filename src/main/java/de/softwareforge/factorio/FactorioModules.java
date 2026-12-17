@@ -107,7 +107,9 @@ public final class FactorioModules implements Disposable {
             manager.retain(mods());
             Definitions.generate(project,new EmptyProgressIndicator(),message->{});
             previousFingerprint=fingerprint;
-        } catch(Exception error) { FactorioActions.report(project,"Cannot configure Factorio modules: "+error.getMessage(),true); }
+        } catch(Exception error) {
+            FactorioActions.reportAutomaticFailure(project, "Cannot configure Factorio modules: " + error.getMessage(), error);
+        }
     }
     @Override public void dispose() {}
     public static final class Startup implements StartupActivity.DumbAware {

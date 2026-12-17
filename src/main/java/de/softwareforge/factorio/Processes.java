@@ -13,6 +13,17 @@ import java.util.function.Consumer;
 
 @Service(Service.Level.PROJECT)
 public final class Processes implements Disposable {
+    private static final int OUTPUT_LIMIT = 2_000_000;
+
+    /** Keeps redacted diagnostics available for automatic tasks without putting them in notifications. */
+    static final class CommandFailed extends IOException {
+        final String output;
+
+        CommandFailed(int exitCode, String output) {
+            super("Command failed (exit " + exitCode + ").");
+            this.output = output;
+        }
+    }
     private final java.util.function.Supplier<String> commandPath;
     public Processes(Project project) { commandPath = () -> FactorioToolchain.forProject(project).commandPath; }
     Processes() { commandPath = () -> ""; }
@@ -40,7 +51,10 @@ public final class Processes implements Disposable {
             try (var stream = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
                 String line; while ((line = stream.readLine()) != null) {
                     for (var e : env.entrySet()) if (e.getKey().contains("KEY") && !e.getValue().isEmpty()) line = line.replace(e.getValue(), "[redacted]");
-                    synchronized (output) { if (output.length() < 2_000_000) output.append(line).append('\n'); }
+                    if (line.contains("://")) line = ReleaseSummary.redactUrl(line);
+                    int remaining = OUTPUT_LIMIT - output.length();
+                    if (remaining > 0) output.append(line, 0, Math.min(remaining, line.length()));
+                    if (remaining > line.length()) output.append('\n');
                     log.accept(line + "\n");
                 }
             } catch (IOException e) { if (process.isAlive()) throw new CompletionException(e); }
@@ -51,7 +65,7 @@ public final class Processes implements Disposable {
                 indicator.checkCanceled(); process.waitFor(100, TimeUnit.MILLISECONDS);
             }
             reader.get(10, TimeUnit.SECONDS);
-            if (process.exitValue() != 0) throw new IOException("Command failed (exit " + process.exitValue() + "). See FDE output.\n" + output);
+            if (process.exitValue() != 0) throw new CommandFailed(process.exitValue(), output.toString());
             return output.toString();
         } finally { stop(process); children.remove(process); descendants.remove(process); }
     }

@@ -1,24 +1,71 @@
 package de.softwareforge.factorio;
 
-import com.intellij.credentialStore.*;
 import com.intellij.ide.passwordSafe.PasswordSafe;
 import com.intellij.notification.*;
 import com.intellij.openapi.actionSystem.*;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
+import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.options.ShowSettingsUtil;
 import com.intellij.openapi.progress.*;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.Messages;
+import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFileManager;
-import com.redhat.devtools.lsp4ij.LanguageServerManager;
+import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
 import java.util.function.Consumer;
 
 public final class FactorioActions {
     private static final String GROUP="Softwareforge Factorio";
-    public static void report(Project p,String text,boolean error) { NotificationGroupManager.getInstance().getNotificationGroup(GROUP).createNotification(text,error?NotificationType.ERROR:NotificationType.INFORMATION).notify(p); }
+    private static final String AUTOMATIC_LOG = "fde-automatic-setup.log";
+    public static void report(Project project, String text, boolean error) {
+        report(project, text, error, null);
+    }
+
+    static String notificationText(String text) {
+        String summary = StringUtil.notNullize(text, "Unknown Factorio error");
+        if (summary.length() > 500) summary = summary.substring(0, 500) + "…";
+        return StringUtil.escapeXmlEntities(summary);
+    }
+
+    private static void report(Project project, String text, boolean error, Path log) {
+        if (project.isDisposed()) return;
+        var notification = NotificationGroupManager.getInstance().getNotificationGroup(GROUP)
+            .createNotification(notificationText(text), error ? NotificationType.ERROR : NotificationType.INFORMATION);
+        if (log != null) {
+            boolean automatic = AUTOMATIC_LOG.equals(log.getFileName().toString());
+            String label = automatic ? "Open latest log" : "Open log";
+            notification.addAction(NotificationAction.createSimple(label, () -> {
+                if (project.isDisposed()) return;
+                var file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(log);
+                // A retry overwrites the same file, so a cached editor may still show the previous failure.
+                if (automatic && file != null) file.refresh(false, false);
+                if (file != null && file.isValid()) new OpenFileDescriptor(project, file).navigate(true);
+                else report(project, "This log is no longer available.", true);
+            }));
+        }
+        notification.notify(project);
+    }
+
+    private static Path logDirectory(Project project) throws IOException {
+        return Files.createDirectories(Definitions.cache(project).resolve("logs"));
+    }
+
+    static void reportAutomaticFailure(Project project, String message, Exception error) {
+        Path log = null;
+        if (error instanceof Processes.CommandFailed failed && !failed.output.isEmpty()) {
+            try {
+                // Automatic retries share one project log. User-initiated commands keep their own logs.
+                log = Files.writeString(logDirectory(project).resolve(AUTOMATIC_LOG), failed.output);
+            } catch (IOException unavailable) {
+                message += " Could not save the command log.";
+            }
+        }
+        report(project, message, true, log);
+    }
     public abstract static class ProjectAction extends AnAction {
         @Override public void update(AnActionEvent e) { e.getPresentation().setEnabled(e.getProject()!=null); }
         @Override public ActionUpdateThread getActionUpdateThread() { return ActionUpdateThread.BGT; }
@@ -53,6 +100,26 @@ public final class FactorioActions {
             if(FactorioSettings.servicesEnabled(p)) FactorioServerManager.get(p).restart();
         }
     }
+    public static final class ForgetPortalKey extends ProjectAction {
+        @Override public void actionPerformed(AnActionEvent e) {
+            Project project = e.getProject();
+            if (project == null) return;
+            int answer = Messages.showOkCancelDialog(project,
+                "Forget the Mod Portal API key for all projects in this IDE? The next portal operation will ask for a key.",
+                "Forget Mod Portal API Key", "Forget Key", "Cancel", Messages.getWarningIcon());
+            if (answer != Messages.OK) return;
+            ApplicationManager.getApplication().executeOnPooledThread(() -> {
+                try {
+                    PortalKey.forget(PasswordSafe.getInstance());
+                    report(project, "Mod Portal API key removed from Password Safe.", false);
+                } catch (ProcessCanceledException cancelled) {
+                    throw cancelled;
+                } catch (RuntimeException error) {
+                    report(project, "Could not remove the Mod Portal API key. Check Password Safe.", true);
+                }
+            });
+        }
+    }
     private interface Job { void run(ProgressIndicator indicator,Consumer<String> output)throws Exception; }
     private static void background(Project p,String title,Path directory,Job job) {
         var documents=FileDocumentManager.getInstance();
@@ -66,19 +133,23 @@ public final class FactorioActions {
             @Override public void run(ProgressIndicator indicator) {
                 console.start(indicator);
                 boolean acquired=false;
+                Path path = null;
                 try {
                     indicator.checkCanceled();
                     Processes.get(p).acquire(directory); acquired=true;
-                    Path logs=Definitions.cache(p).resolve("logs"); Files.createDirectories(logs);
-                    Path path=logs.resolve(System.currentTimeMillis()+".log");
+                    path = Files.createTempFile(logDirectory(p), "fde-", ".log");
                     console.print("Log: " + path + "\n",com.intellij.execution.ui.ConsoleViewContentType.SYSTEM_OUTPUT);
                     try(var writer=Files.newBufferedWriter(path)) {
                         job.run(indicator,line->{ try { synchronized(writer) { writer.write(line); writer.flush(); } console.print(line,com.intellij.execution.ui.ConsoleViewContentType.NORMAL_OUTPUT); } catch(Exception ex) { throw new RuntimeException(ex); } });
                     }
                     console.finish(title+" completed.",false);
-                    report(p,title+" completed. Log: "+path,false);
+                    report(p,title+" completed.",false,path);
                 } catch(com.intellij.openapi.progress.ProcessCanceledException cancelled) { console.finish(title+" cancelled. Review the working tree before retrying.",false); report(p,title+" cancelled. Review the log and working tree before retrying.",false); throw cancelled; }
-                catch(Exception error) { console.finish(title+" failed: "+error.getMessage(),true); report(p,title+" failed: "+error.getMessage(),true); }
+                catch(Exception error) {
+                    String message = title + " failed: " + error.getMessage();
+                    console.finish(message, true);
+                    report(p, message, true, error instanceof Processes.CommandFailed ? path : null);
+                }
                 finally { if(acquired)Processes.get(p).release(directory); VirtualFileManager.getInstance().asyncRefresh(null); }
             }
         });
@@ -105,24 +176,51 @@ public final class FactorioActions {
                     ? PublishConfig.prepare(config, settings.publishAuthorName, settings.publishAuthorEmail, Definitions.cache(p).resolve("tmp"))
                     : new PublishConfig(config, false)) {
                     if (!publishConfig.path().isBlank()) env.put("FMTK_CONFIG", publishConfig.path());
+                    var cli = Toolkit.command(p, args.toArray(String[]::new));
                     if(Set.of("publish","upload","details").contains(command)) {
                         var summary=ReleaseSummary.create(mod,args,publishConfig.path(),FactorioToolchain.forProject(p).commandPath);
-                        int[] decision={Messages.CANCEL};
-                        ApplicationManager.getApplication().invokeAndWait(()->decision[0]=Messages.showOkCancelDialog(p,summary.message(),summary.title(),summary.acceptText(),"Cancel",Messages.getWarningIcon()));
-                        if(decision[0]!=Messages.OK)throw new ProcessCanceledException();
-                        var attributes=new CredentialAttributes("Softwareforge Factorio Mod Portal");
-                        String key=PasswordSafe.getInstance().getPassword(attributes);
-                        if(key==null || key.isBlank()) {
-                            final String[] entered={null};
-                            ApplicationManager.getApplication().invokeAndWait(()->entered[0]=Messages.showPasswordDialog(p,"Mod Portal API key (stored in PasswordSafe)","Factorio Mod Portal",null));
-                            key=entered[0]; if(key==null||key.isBlank())throw new IllegalStateException("No portal API key supplied");
-                            PasswordSafe.getInstance().setPassword(attributes,key);
+                        KeyChoice choice = confirm(p, summary);
+                        if (choice != KeyChoice.NONE) {
+                            boolean saved = PortalKey.run(PasswordSafe.getInstance(), choice == KeyChoice.NEW, () -> promptKey(p), key -> {
+                                env.put("FACTORIO_UPLOAD_API_KEY", key);
+                                Processes.get(p).run(cli, mod, env, indicator, log);
+                            });
+                            if (!saved) report(p, "The portal command completed, but the new API key was not saved.", true);
+                            return;
                         }
-                        env.put("FACTORIO_UPLOAD_API_KEY",key.trim());
                     }
-                    Processes.get(p).run(Toolkit.command(p,args.toArray(String[]::new)),mod,env,indicator,log);
+                    Processes.get(p).run(cli,mod,env,indicator,log);
                 }
             });
+        }
+
+        enum KeyChoice { NONE, SAVED_OR_PROMPT, NEW }
+
+        private static KeyChoice confirm(Project project, ReleaseSummary.Preview preview) {
+            String accept = preview.acceptText();
+            String[] buttons = switch (preview.keyPolicy()) {
+                case REQUIRED -> new String[]{accept, accept + " with New Key…", "Cancel"};
+                case OPTIONAL_FOR_HOOKS -> new String[]{accept, "Publish with Portal Key…", "Cancel"};
+                case NONE -> new String[]{accept, "Cancel"};
+            };
+            int[] decision = {-1};
+            ApplicationManager.getApplication().invokeAndWait(() -> decision[0] = Messages.showDialog(
+                project, preview.message(), preview.title(), buttons, 0, Messages.getWarningIcon()));
+            return keyChoice(preview.keyPolicy(), decision[0]);
+        }
+
+        static KeyChoice keyChoice(ReleaseSummary.KeyPolicy policy, int decision) {
+            if (decision == 0) return policy == ReleaseSummary.KeyPolicy.REQUIRED ? KeyChoice.SAVED_OR_PROMPT : KeyChoice.NONE;
+            if (decision == 1 && policy == ReleaseSummary.KeyPolicy.REQUIRED) return KeyChoice.NEW;
+            if (decision == 1 && policy == ReleaseSummary.KeyPolicy.OPTIONAL_FOR_HOOKS) return KeyChoice.SAVED_OR_PROMPT;
+            throw new ProcessCanceledException();
+        }
+
+        private static String promptKey(Project project) {
+            String[] entered = {null};
+            ApplicationManager.getApplication().invokeAndWait(() -> entered[0] = Messages.showPasswordDialog(project,
+                "Mod Portal API key (saved for all projects after this command succeeds)", "Factorio Mod Portal", null));
+            return entered[0];
         }
     }
     public static final class Package extends Command { public Package(){super("package");} }

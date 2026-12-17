@@ -2,16 +2,21 @@ package de.softwareforge.factorio;
 
 import com.google.gson.JsonObject;
 import java.nio.file.*;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.concurrent.TimeUnit;
 
 /** Builds read-only confirmations for the selected Mod Portal operation. */
 public final class ReleaseSummary {
     private ReleaseSummary() {}
 
+    /** Distinguishes FMTK portal operations from optional credential use by package hooks. */
+    public enum KeyPolicy { REQUIRED, OPTIONAL_FOR_HOOKS, NONE }
+
     /** Presents the operation's scope and the button that authorizes it. */
-    public record Preview(String title, String acceptText, String message) {}
+    public record Preview(String title, String acceptText, String message, KeyPolicy keyPolicy) {
+        public Preview(String title, String acceptText, String message) {
+            this(title, acceptText, message, KeyPolicy.REQUIRED);
+        }
+    }
 
     /**
      * Describes the exact CLI operation before credentials are requested or the command runs.
@@ -25,10 +30,10 @@ public final class ReleaseSummary {
     public static Preview create(Path mod,List<String> arguments,String configPath,String commandPath) throws Exception {
         String action=arguments.getFirst();
         JsonObject info=PathsAndMods.read(mod.resolve("info.json"));
+        JsonObject options=info.has("package") && info.get("package").isJsonObject()
+            ? info.getAsJsonObject("package") : new JsonObject();
         String identity="Mod: "+info.get("name").getAsString()+"\nDirectory: "+mod+"\nPortal: https://mods.factorio.com";
         if(action.equals("details")) {
-            JsonObject options=info.has("package") && info.get("package").isJsonObject()
-                ? info.getAsJsonObject("package") : new JsonObject();
             String readme=option(options,"readme","readme.md");
             String faq=option(options,"faq","faq.md");
             String images="Local Markdown images may be uploaded according to the package's Markdown settings.";
@@ -52,35 +57,49 @@ public final class ReleaseSummary {
                 +"\nThe local version and Git repository are unchanged. Portal details are not synchronized.");
         }
         if(!action.equals("publish"))throw new IllegalArgumentException("No portal confirmation for "+action);
-        String branch=git(mod,commandPath,"branch","--show-current");
-        String remote=git(mod,commandPath,"config","branch."+branch+".pushRemote");
-        if(remote.isBlank())remote=git(mod,commandPath,"config","remote.pushDefault");
-        if(remote.isBlank())remote=git(mod,commandPath,"config","branch."+branch+".remote");
-        String url=remote.isBlank()?"No push remote":redactUrl(git(mod,commandPath,"remote","get-url",remote));
-        String status=git(mod,commandPath,"status","--porcelain");
         JsonObject config=new JsonObject();
         Path configFile=configPath.isBlank()?Path.of(System.getProperty("user.home"),".fmtk/config.json"):Path.of(configPath);
         if(Files.isRegularFile(configFile))config=PathsAndMods.read(configFile);
         String tag=config.has("package.tagName")?config.get("package.tagName").getAsString():"$VERSION";
         tag=tag.replace("$VERSION",info.get("version").getAsString()).replace("$MODNAME",info.get("name").getAsString());
+        KeyPolicy keyPolicy = publishKeyPolicy(options);
+        String portal = switch (keyPolicy) {
+            case REQUIRED -> "https://mods.factorio.com";
+            case NONE -> "upload disabled";
+            case OPTIONAL_FOR_HOOKS -> "automatic upload disabled. Choose Publish with Portal Key to share the key with all package hooks for this run.";
+        };
+        String git = new PublishGit(mod, commandPath).describe(enabled(options, "no_git_tag") ? null : tag,
+            !enabled(options, "no_git_push"));
         return new Preview("Publish Mod","Publish", "Action: "+action+"\nMod: "+info.get("name").getAsString()+"\nVersion: "+info.get("version").getAsString()+"\nDirectory: "+mod+
-            "\nPortal: https://mods.factorio.com\nGit branch: "+branch+"\nPush destination: "+remote+" "+url+"\nRelease tag: "+tag+
-            "\nWorking tree: "+(status.isBlank()?"clean or no Git repository":"has changes; publish will refuse")+
+            "\nPortal: "+portal+"\n"+git+
             "\nCommit author: "+(config.has("package.autoCommitAuthor")?config.get("package.autoCommitAuthor").getAsString():"compilatron <compilatron@justarandomgeek.com>")+
             "\nCommitter and signing: Git configuration"+
             "\nPackage options and hooks:\n"+info.get("package")+
-            "\nPublish performs configured hooks, commits/tags, portal upload/details, version increment and Git push unless disabled by package options.\nCancellation does not undo completed steps.");
+            "\nPublish performs configured hooks, commits/tags, portal upload/details, version increment and Git push unless disabled by package options."+
+            "\nFMTK can commit and tag before uploading. Failure or cancellation does not undo completed steps.", keyPolicy);
+    }
+    private static KeyPolicy publishKeyPolicy(JsonObject options) {
+        if (!enabled(options, "no_portal_upload")) return KeyPolicy.REQUIRED;
+        if (options.has("scripts") && options.get("scripts").isJsonObject()) {
+            var scripts = options.getAsJsonObject("scripts");
+            for (String hook : List.of("prepublish", "datestamp", "compile", "prepackage", "publish", "postpublish", "version")) {
+                var script = scripts.get(hook);
+                if (script != null && script.isJsonPrimitive() && !script.getAsString().isBlank()) {
+                    return KeyPolicy.OPTIONAL_FOR_HOOKS;
+                }
+            }
+        }
+        return KeyPolicy.NONE;
+    }
+    private static boolean enabled(JsonObject options, String name) {
+        return options.has(name) && options.get(name).isJsonPrimitive() && options.get(name).getAsBoolean();
     }
     private static String option(JsonObject options,String name,String fallback) {
         return options.has(name) && !options.get(name).isJsonNull()?options.get(name).getAsString():fallback;
     }
-    public static String redactUrl(String url) { return url.replaceAll("(https?://)[^/@]+@","$1[redacted]@").replaceAll("([?&](?:token|key|access_token)=)[^&]+","$1[redacted]"); }
-    private static String git(Path cwd,String commandPath,String... args) throws Exception {
-        var command=new ArrayList<String>();command.add("git");command.addAll(List.of(args));
-        Process p=CommandEnvironment.command(command,cwd,CommandEnvironment.environment(commandPath)).createProcess();
-        try {
-            if(!p.waitFor(5,TimeUnit.SECONDS))throw new IllegalStateException("Git preflight timed out");
-            return p.exitValue()==0?new String(p.getInputStream().readAllBytes(),StandardCharsets.UTF_8).trim():"";
-        }finally { if(p.isAlive())p.destroyForcibly(); }
+    /** Masks URL credentials and common query tokens in destinations and Git diagnostics. */
+    public static String redactUrl(String text) {
+        return text.replaceAll("(?i)\\b([a-z][a-z0-9+.-]{0,31}://)[^/\\s]+@", "$1[redacted]@")
+            .replaceAll("(?i)([?&](?:token|key|access_token)=)[^&\\s]+", "$1[redacted]");
     }
 }
