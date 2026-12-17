@@ -7,6 +7,7 @@ import com.intellij.openapi.project.Project;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.Consumer;
@@ -39,6 +40,10 @@ public final class Processes implements Disposable {
     }
     public void release(Path directory) { busy.remove(canonical(directory)); }
     public String run(List<String> command, Path cwd, Map<String,String> env, ProgressIndicator indicator, Consumer<String> log) throws Exception {
+        return run(command, cwd, env, indicator, log, null);
+    }
+    String run(List<String> command, Path cwd, Map<String,String> env, ProgressIndicator indicator,
+               Consumer<String> log, Duration timeout) throws Exception {
         indicator.checkCanceled();
         var environment = CommandEnvironment.environment(commandPath.get());
         environment.putAll(env);
@@ -46,6 +51,7 @@ public final class Processes implements Disposable {
         Path temp = com.intellij.openapi.application.PathManager.getSystemDir().resolve("softwareforge-factorio/tmp"); Files.createDirectories(temp);
         builder.withEnvironment("TMPDIR", temp.toString());
         Process process = builder.createProcess(); children.add(process); descendants.put(process,ConcurrentHashMap.newKeySet()); process.getOutputStream().close();
+        long started = System.nanoTime();
         StringBuilder output = new StringBuilder();
         CompletableFuture<Void> reader = CompletableFuture.runAsync(() -> {
             try (var stream = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
@@ -62,7 +68,11 @@ public final class Processes implements Disposable {
         try {
             while (process.isAlive()) {
                 descendants.get(process).addAll(process.descendants().toList());
-                indicator.checkCanceled(); process.waitFor(100, TimeUnit.MILLISECONDS);
+                indicator.checkCanceled();
+                if (timeout != null && System.nanoTime() - started >= timeout.toNanos()) {
+                    throw new IOException("Factorio API generation timed out after " + timeout.toSeconds() + " seconds.");
+                }
+                process.waitFor(100, TimeUnit.MILLISECONDS);
             }
             reader.get(10, TimeUnit.SECONDS);
             if (process.exitValue() != 0) throw new CommandFailed(process.exitValue(), output.toString());

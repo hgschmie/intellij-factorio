@@ -21,13 +21,14 @@ import java.util.function.Consumer;
 public final class FactorioActions {
     private static final String GROUP="Softwareforge Factorio";
     private static final String AUTOMATIC_LOG = "fde-automatic-setup.log";
+    private static final int NOTIFICATION_LIMIT = 500;
     public static void report(Project project, String text, boolean error) {
         report(project, text, error, null);
     }
 
     static String notificationText(String text) {
         String summary = StringUtil.notNullize(text, "Unknown Factorio error");
-        if (summary.length() > 500) summary = summary.substring(0, 500) + "…";
+        if (summary.length() > NOTIFICATION_LIMIT) summary = summary.substring(0, NOTIFICATION_LIMIT) + "…";
         return StringUtil.escapeXmlEntities(summary);
     }
 
@@ -56,13 +57,14 @@ public final class FactorioActions {
 
     static void reportAutomaticFailure(Project project, String message, Exception error) {
         Path log = null;
-        if (error instanceof Processes.CommandFailed failed && !failed.output.isEmpty()) {
-            try {
-                // Automatic retries share one project log. User-initiated commands keep their own logs.
-                log = Files.writeString(logDirectory(project).resolve(AUTOMATIC_LOG), failed.output);
-            } catch (IOException unavailable) {
-                message += " Could not save the command log.";
-            }
+        String details = message;
+        if (error instanceof Processes.CommandFailed failed && !failed.output.isEmpty()) details = failed.output;
+        if (error.getCause() instanceof Processes.CommandFailed failed) details += "\n" + failed.output;
+        try {
+            // Automatic retries share one project log. Include every mod even when the balloon is truncated.
+            log = Files.writeString(logDirectory(project).resolve(AUTOMATIC_LOG), details);
+        } catch (IOException unavailable) {
+            message += " Could not save the setup log.";
         }
         report(project, message, true, log);
     }
@@ -148,7 +150,9 @@ public final class FactorioActions {
                 catch(Exception error) {
                     String message = title + " failed: " + error.getMessage();
                     console.finish(message, true);
-                    report(p, message, true, error instanceof Processes.CommandFailed ? path : null);
+                    boolean showLog = error instanceof Processes.CommandFailed
+                        || error.getCause() instanceof Processes.CommandFailed || message.length() > NOTIFICATION_LIMIT;
+                    report(p, message, true, showLog ? path : null);
                 }
                 finally { if(acquired)Processes.get(p).release(directory); VirtualFileManager.getInstance().asyncRefresh(null); }
             }

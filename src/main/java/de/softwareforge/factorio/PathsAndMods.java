@@ -31,11 +31,15 @@ public final class PathsAndMods {
         return text.lines().map(String::trim).filter(s -> !s.isEmpty()).map(Path::of).toList();
     }
     public static void extract(Path zip, Path target) throws IOException {
+        extract(zip, target, () -> {});
+    }
+    static void extract(Path zip, Path target, Runnable checkCanceled) throws IOException {
         Files.createDirectories(target);
         Path root = target.toAbsolutePath().normalize();
         long total = 0;
         try (var input = new ZipInputStream(Files.newInputStream(zip))) {
             for (var entry = input.getNextEntry(); entry != null; entry = input.getNextEntry()) {
+                checkCanceled.run();
                 Path output = root.resolve(entry.getName()).normalize();
                 if (!output.startsWith(root)) throw new IOException("Unsafe archive path: " + entry.getName());
                 if (entry.isDirectory()) { Files.createDirectories(output); continue; }
@@ -43,6 +47,7 @@ public final class PathsAndMods {
                 try (var out = Files.newOutputStream(output)) {
                     byte[] buffer = new byte[8192]; int count;
                     while ((count = input.read(buffer)) != -1) {
+                        checkCanceled.run();
                         total += count;
                         if (total > 1_000_000_000L) throw new IOException("Dependency archive exceeds 1 GB expanded size");
                         out.write(buffer, 0, count);

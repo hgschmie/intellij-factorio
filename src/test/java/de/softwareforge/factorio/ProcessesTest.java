@@ -64,6 +64,19 @@ class ProcessesTest {
         assertEquals("found-custom-signer", new String(process.getInputStream().readAllBytes()).trim());
         assertEquals(com.intellij.util.EnvironmentUtil.getEnvironmentMap(), CommandEnvironment.environment(""));
     }
+    @Test void timedOutGeneratorIsStopped() throws Exception {
+        var runner = new Processes();
+        var pid = root.resolve("pid");
+        try {
+            var error = assertThrows(java.io.IOException.class, () -> runner.run(
+                List.of("/bin/sh", "-c", "echo $$ > pid; exec sleep 60"), root, Map.of(), indicator(),
+                line -> {}, java.time.Duration.ofMillis(500)));
+            assertTrue(error.getMessage().contains("timed out"), error.getMessage());
+            assertFalse(ProcessHandle.of(Long.parseLong(Files.readString(pid).strip())).map(ProcessHandle::isAlive).orElse(false));
+        } finally {
+            runner.dispose();
+        }
+    }
     @Test void cancellationStopsOwnedChild() throws Exception {
         var runner=new Processes();var indicator=indicator();
         Path pid=root.resolve("child.pid");

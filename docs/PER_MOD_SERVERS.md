@@ -1,3 +1,29 @@
+# Setup and recovery (1.1.2-dev)
+
+FDE reserves discovered mod roots during setup. When a refresh fails, FDE keeps
+the working server if the mod identity, installation, tools, dependencies and
+library exclusions still match. Otherwise it releases the reservation. Another
+mod's server can still own these files through a parent root or a dependency.
+Unowned Lua files return to the default EmmyLua2 server. Cancelling setup releases
+pending reservations and preserves running servers. Unrelated file operations
+do not repeat setup errors. Manual regeneration always retries.
+
+Automatic and manual setup serialize within each project. During one run, mods
+share the result of generating definitions for a docs folder or extracting a
+dependency ZIP, including any error. FDE streams the input hashes. Once the
+replacement is ready, FDE rechecks the target under a short file lock. It keeps
+a complete result from another IDE or moves an incomplete folder aside before
+publishing by atomic rename. Each run removes its own staging directories.
+
+Once per project session, FDE checks for generated API libraries and extracted
+dependency ZIPs last used more than 30 days ago. Cleanup requires an exclusive
+lock on the use marker. Open projects hold a shared lock until close. Cleanup
+removes the completion marker first so interrupted deletions can be repaired.
+FDE leaves unmarked libraries and other processes' staging directories alone.
+It can reuse or repair 1.1.1 ZIP extractions. Only new `zip-` directories
+participate in cleanup because older plugins can still use the original folders
+without taking a lock.
+
 # Default-server workspace ownership (0.7.9-dev)
 
 FDE now advertises its reserved mod roots and managed library roots to EmmyLua2.

@@ -310,7 +310,22 @@ an imported function is used to calculate an assignment target, such as
 `inventory[tools.createItemIdentifier(item)] = item`. Actual reassignments of
 imported functions still report duplicate fields.
 
-Use **Regenerate Factorio API Definitions** after correcting toolchain settings.
+If a mod has missing API docs or a broken dependency, other mods keep their
+Factorio language services. FDE keeps the affected mod's running server with
+its last working definitions while the mod and its settings remain unchanged.
+Without a working setup, files covered by another mod's workspace use that
+mod's server. Other Lua files use the default EmmyLua server.
+
+FDE groups mods with the same setup error in one notification. Choose
+**Open latest log** to see the full report. FDE retries when it detects a change
+to the relevant settings, API files or dependencies. If IntelliJ missed an
+external repair, choose **Tools → Factorio → Regenerate Factorio API Definitions**
+to retry immediately. Regeneration also repairs incomplete cache folders.
+
+You can cancel **Configure Factorio modules** in the background tasks list.
+Each FMTK API generation process has a two-minute timeout. Other projects can
+generate their definitions independently.
+
 Legacy active-mod settings remain usable until that root is attached as a module.
 
 EmmyLua2 `0.30.0-228` includes the fixes for colliding short imports and named

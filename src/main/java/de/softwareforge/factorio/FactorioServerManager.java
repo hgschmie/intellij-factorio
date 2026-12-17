@@ -46,6 +46,8 @@ public final class FactorioServerManager implements Disposable {
     private final ExecutorService lifecycleExecutor = AppExecutorUtil.createBoundedApplicationPoolExecutor("Factorio language services",1);
     private volatile boolean projectDiagnosticsRequested;
     private volatile List<ModLanguageScope> scopes = List.of();
+    private volatile Set<Path> failedRoots = Set.of();
+    private Map<Path, Definitions.Setup> lastSetup = Map.of();
     private List<Path> publishedOwnedRoots = List.of();
     private final Map<String, Definition> definitions = new LinkedHashMap<>();
     private volatile boolean disposed;
@@ -102,14 +104,18 @@ public final class FactorioServerManager implements Disposable {
         var owner = ModLanguageScope.owner(scopes,file,true);
         if (owner != null) return id(owner,true);
         // Reserve discovered mod files during configuration so the default server cannot claim them.
-        var pending = FactorioModules.get(project).mods().stream().filter(m -> file.startsWith(m.root())).max(Comparator.comparingInt(m -> m.root().getNameCount())).orElse(null);
+        var pending = FactorioModules.get(project).mods().stream()
+            .filter(m -> !failedRoots.contains(m.root()) && file.startsWith(m.root()))
+            .max(Comparator.comparingInt(m -> m.root().getNameCount())).orElse(null);
         return pending == null ? null : "de.softwareforge.factorio.lua." + ModLanguageScope.identity(Toolkit.root(project),pending.root());
     }
     private List<Path> ownedRoots() {
         if (disposed || !FactorioSettings.servicesEnabled(project)) return List.of();
         var roots = new LinkedHashSet<Path>();
         // Match the file-routing reservation before definition generation finishes.
-        FactorioModules.get(project).mods().forEach(mod -> roots.add(mod.root()));
+        for (var mod : FactorioModules.get(project).mods()) {
+            if (!failedRoots.contains(mod.root())) roots.add(mod.root());
+        }
         scopes.forEach(scope -> roots.addAll(scope.roots(true)));
         return List.copyOf(roots);
     }
@@ -132,8 +138,37 @@ public final class FactorioServerManager implements Disposable {
         else application.invokeLater(operation, ModalityState.any());
     }
     public void configure(List<ModLanguageScope> next) {
-        var snapshot = List.copyOf(next);
-        onEdt(() -> configureOnEdt(snapshot));
+        configure(next, Set.of(), Map.of());
+    }
+    void configure(List<ModLanguageScope> next, Set<Path> failed, Map<Path, Definitions.Setup> requested) {
+        var snapshot = new ArrayList<>(next);
+        var unavailable = new HashSet<>(failed);
+        var settings = Map.copyOf(requested);
+        onEdt(() -> {
+            // A dependency may be mid-rewrite. Keep an existing server, but never cross installations.
+            for (var scope : scopes) {
+                Path root = scope.root();
+                var setup = settings.get(root);
+                if (unavailable.contains(root) && setup != null && setup.equals(lastSetup.get(root))) {
+                    snapshot.add(scope);
+                    unavailable.remove(root);
+                }
+            }
+            lastSetup = settings;
+            failedRoots = Set.copyOf(unavailable);
+            configureOnEdt(snapshot);
+        });
+    }
+    /** Releases startup reservations after cancellation without discarding working servers. */
+    void releasePending() {
+        onEdt(() -> {
+            if (disposed || project.isDisposed()) return;
+            var pending = new HashSet<Path>();
+            FactorioModules.get(project).mods().forEach(mod -> pending.add(mod.root()));
+            scopes.forEach(scope -> pending.remove(scope.root()));
+            failedRoots = Set.copyOf(pending);
+            configureOnEdt(scopes);
+        });
     }
     private synchronized void configureOnEdt(List<ModLanguageScope> next) {
         ApplicationManager.getApplication().assertIsDispatchThread();

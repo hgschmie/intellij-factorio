@@ -2,6 +2,8 @@ package de.softwareforge.factorio;
 
 import com.cppcxy.ide.lsp.EmmyLuaServerRouting;
 import com.google.gson.JsonObject;
+import com.intellij.notification.Notification;
+import com.intellij.notification.Notifications;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
@@ -94,6 +96,289 @@ public class PerModServersTest extends HeavyPlatformTestCase {
     private String completions(LanguageServerItem item, Path path) throws Exception {
         return String.valueOf(await(item.getServer().getTextDocumentService().completion(new CompletionParams(new TextDocumentIdentifier(path.toUri().toString()),new Position(1,21)))));
     }
+    private Path installTestGenerator() throws Exception {
+        var tools = FactorioToolchain.get().settings(getProject());
+        Path docs = Files.createDirectories(temporary.resolve("docs"));
+        Files.writeString(docs.resolve("runtime-api.json"), "{\"application_version\":\"2.1.0\"}");
+        Files.writeString(docs.resolve("prototype-api.json"), "{}");
+        var installation = tools.installations.getFirst();
+        installation.apiDocs = docs.toString();
+        installation.data = temporary.resolve("data").toString();
+        Path cli = temporary.resolve("generator.mjs");
+        Files.writeString(cli, """
+            import {mkdirSync, writeFileSync} from 'node:fs';
+            const library = process.argv[3] + '/factorio/library';
+            mkdirSync(library, {recursive:true});
+            writeFileSync(library + '/defines.lua', '-- repaired');
+            """);
+        tools.cli = cli.toString();
+        return cli;
+    }
+
+    private List<Notification> setupNotifications() {
+        var errors = new CopyOnWriteArrayList<Notification>();
+        getProject().getMessageBus().connect(getTestRootDisposable()).subscribe(Notifications.TOPIC,
+            new Notifications() {
+                @Override public void notify(Notification event) {
+                    if ("Softwareforge Factorio".equals(event.getGroupId())) errors.add(event);
+                }
+            });
+        return errors;
+    }
+
+    public void testSharedGeneratorFailureIsReportedOnceAndCanRecover() throws Exception {
+        Path a = mod("alpha", "first"), b = mod("beta", "second");
+        attach(List.of(a, b));
+        var project = getProject();
+        var modules = FactorioModules.get(project);
+        var manager = FactorioServerManager.get(project);
+        Path cli = installTestGenerator();
+        Path attempts = temporary.resolve("attempts");
+        Files.writeString(cli, """
+            import {appendFileSync} from 'node:fs';
+            appendFileSync(new URL('attempts', import.meta.url), 'called');
+            console.error('broken generator');
+            process.exit(9);
+            """);
+        var errors = setupNotifications();
+        FactorioSettings.get(project).serviceMode = "ENABLED";
+        try {
+            await(CompletableFuture.runAsync(modules::reconcile));
+            eventually(() -> errors.size() == 1);
+            PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+            assertNull(manager.luaServer(a.resolve("control.lua")));
+            assertNull(manager.luaServer(b.resolve("control.lua")));
+            assertTrue(EmmyLuaServerRouting.getOwnedRoots(project).isEmpty());
+            var message = errors.getFirst().getContent();
+            assertTrue(message, message.contains("alpha") && message.contains("beta"));
+            Path cache = Definitions.cache(project);
+            assertTrue(Files.readString(cache.resolve("logs/fde-automatic-setup.log")).contains("broken generator"));
+            try (var children = Files.newDirectoryStream(cache, "api-staging-*")) {
+                assertFalse(children.iterator().hasNext());
+            }
+            await(CompletableFuture.runAsync(modules::reconcile));
+            assertEquals("called", Files.readString(attempts));
+            assertEquals(1, errors.size());
+
+            installTestGenerator();
+            await(CompletableFuture.runAsync(modules::reconcile));
+            eventually(() -> manager.luaServer(a.resolve("control.lua")) != null);
+            assertNotNull(manager.luaServer(b.resolve("control.lua")));
+            assertEquals(1, errors.size());
+        } finally {
+            errors.forEach(Notification::expire);
+        }
+    }
+
+    public void testSupersededSetupStopsGeneratorAndAppliesNewSettings() throws Exception {
+        Path a = mod("alpha", "first");
+        attach(List.of(a));
+        var project = getProject();
+        var modules = FactorioModules.get(project);
+        var manager = FactorioServerManager.get(project);
+        Path cli = installTestGenerator();
+        Path pid = temporary.resolve("pid");
+        Files.writeString(cli, """
+            import {writeFileSync} from 'node:fs';
+            writeFileSync(new URL('pid', import.meta.url), String(process.pid));
+            setInterval(() => {}, 1000);
+            """);
+        var errors = setupNotifications();
+        FactorioSettings.get(project).serviceMode = "ENABLED";
+        try {
+            var first = CompletableFuture.runAsync(modules::reconcile);
+            eventually(() -> Files.exists(pid));
+            long generator = Long.parseLong(Files.readString(pid));
+            installTestGenerator();
+            await(CompletableFuture.runAsync(modules::reconcile));
+            await(first);
+            eventually(() -> !ProcessHandle.of(generator).map(ProcessHandle::isAlive).orElse(false));
+            eventually(() -> LanguageServersRegistry.getInstance().getServerDefinition(
+                manager.luaServer(a.resolve("control.lua"))) != null);
+            try (var children = Files.newDirectoryStream(Definitions.cache(project), "api-staging-*")) {
+                assertFalse(children.iterator().hasNext());
+            }
+            assertTrue(errors.isEmpty());
+        } finally {
+            errors.forEach(Notification::expire);
+        }
+    }
+
+    public void testSharedMissingDocsListAllModsOnceAndLinkToTheLog() throws Exception {
+        var roots = new ArrayList<Path>();
+        for (int i = 1; i <= 6; i++) roots.add(mod("consumer" + i, "value"));
+        attach(roots);
+        var project = getProject();
+        var tools = FactorioToolchain.get().settings(project);
+        tools.installations.getFirst().apiDocs = temporary.resolve("missing").toString();
+        var errors = setupNotifications();
+        FactorioSettings.get(project).serviceMode = "ENABLED";
+        try {
+            await(CompletableFuture.runAsync(FactorioModules.get(project)::reconcile));
+            eventually(() -> !errors.isEmpty());
+            assertEquals(1, errors.size());
+            var message = errors.getFirst().getContent();
+            for (Path root : roots) assertTrue(message, message.contains(root.getFileName().toString()));
+            assertTrue(message, message.contains("Missing runtime-api.json"));
+            assertEquals(message.indexOf("Missing runtime-api.json"), message.lastIndexOf("Missing runtime-api.json"));
+            assertEquals("Open latest log", errors.getFirst().getActions().getFirst().getTemplatePresentation().getText());
+            assertEquals(message, Files.readString(Definitions.cache(project).resolve("logs/fde-automatic-setup.log")));
+        } finally {
+            errors.forEach(Notification::expire);
+        }
+    }
+
+    private void writeDependencyZip(Path archive) throws Exception {
+        try (var out = new java.util.zip.ZipOutputStream(Files.newOutputStream(archive))) {
+            out.putNextEntry(new java.util.zip.ZipEntry("helper/info.json"));
+            out.write("{\"name\":\"helper\",\"factorio_version\":\"2.1\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.closeEntry();
+        }
+    }
+
+    public void testRegenerationRepairsAnInterruptedLegacyExtractionAndApiCleanup() throws Exception {
+        Path root = mod("alpha", "first");
+        attach(List.of(root));
+        var project = getProject();
+        installTestGenerator();
+        Path archive = temporary.resolve("dependency.zip");
+        writeDependencyZip(archive);
+        var hash = java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(archive));
+        Path cache = Definitions.cache(project);
+        Path legacy = cache.resolve("dependencies").resolve(HexFormat.of().formatHex(hash, 0, 12));
+        Files.createDirectories(legacy.resolve("partial"));
+        FactorioSettings.get(project).dependencies = archive.toString();
+        Runnable generate = () -> {
+            try {
+                Definitions.generate(project, new com.intellij.openapi.progress.EmptyProgressIndicator(), line -> {});
+            } catch (Exception e) {
+                throw new CompletionException(e);
+            }
+        };
+        await(CompletableFuture.runAsync(generate));
+        assertTrue(Files.isRegularFile(legacy.resolve("helper/info.json")));
+        assertFalse(Files.exists(legacy.resolve("partial")));
+        Path config = cache.resolve("language-servers/" + ModLanguageScope.identity(Toolkit.root(project), root)
+            + "/workspace/managed-emmy-config.json");
+        var libraries = PathsAndMods.read(config).getAsJsonObject("workspace").getAsJsonArray("library");
+        Path library = Path.of(libraries.get(0).getAsString());
+        Path marker = library.getParent().getParent().resolve("complete");
+        Files.delete(marker);
+        Files.delete(library.resolve("defines.lua"));
+        await(CompletableFuture.runAsync(generate));
+        assertEquals("2.1.0", Files.readString(marker));
+        assertEquals("-- repaired", Files.readString(library.resolve("defines.lua")));
+    }
+
+    public void testBrokenZipCanBeReplacedAndSharedByTwoMods() throws Exception {
+        Path a = mod("alpha", "first"), b = mod("beta", "second");
+        attach(List.of(a, b));
+        var project = getProject();
+        installTestGenerator();
+        Path cache = Files.createDirectories(Definitions.cache(project));
+        Path dependencies = cache.resolve("dependencies");
+        if (!com.intellij.openapi.util.SystemInfo.isWindows) {
+            Files.createSymbolicLink(dependencies, Files.createDirectory(temporary.resolve("extracted")));
+        }
+        Path archive = temporary.resolve("dependency.zip");
+        Files.writeString(archive, "not an archive");
+        var settings = FactorioSettings.get(project);
+        settings.dependencies = archive.toString();
+        settings.serviceMode = "ENABLED";
+        var modules = FactorioModules.get(project);
+        var errors = setupNotifications();
+        try {
+            await(CompletableFuture.runAsync(modules::reconcile));
+            eventually(() -> !errors.isEmpty());
+            assertTrue(errors.getFirst().getContent().contains("dependency.zip"));
+            try (var children = Files.list(dependencies)) {
+                assertFalse(children.anyMatch(Files::isDirectory));
+            }
+            writeDependencyZip(archive);
+            await(CompletableFuture.runAsync(modules::reconcile));
+            var manager = FactorioServerManager.get(project);
+            eventually(() -> manager.luaServer(a.resolve("control.lua")) != null);
+            assertNotNull(manager.luaServer(b.resolve("control.lua")));
+            assertEquals(1, errors.size());
+            Path extraction;
+            try (var entries = Files.list(dependencies)) {
+                var dirs = entries.filter(Files::isDirectory).toList();
+                assertEquals(1, dirs.size());
+                extraction = dirs.getFirst();
+            }
+            Path config = cache.resolve("language-servers/" + ModLanguageScope.identity(Toolkit.root(project), a)
+                + "/workspace/managed-emmy-config.json");
+            var packages = PathsAndMods.read(config).getAsJsonObject("workspace").getAsJsonArray("packages");
+            Path helper = extraction.resolve("helper").toRealPath();
+            assertEquals(helper.toString(), packages.get(1).getAsString());
+            assertEquals(manager.luaServer(a.resolve("control.lua")), manager.luaServer(helper.resolve("control.lua")));
+
+            var servers = LanguageServersRegistry.getInstance();
+            String id = manager.luaServer(a.resolve("control.lua"));
+            var definition = servers.getServerDefinition(id);
+            assertNotNull(definition);
+            Files.writeString(archive, "in progress");
+            await(CompletableFuture.runAsync(modules::reconcile));
+            eventually(() -> errors.size() == 2);
+            assertSame(definition, servers.getServerDefinition(id));
+
+            settings.dependencies = temporary.resolve("different.zip").toString();
+            await(CompletableFuture.runAsync(modules::reconcile));
+            eventually(() -> errors.size() == 3);
+            assertNull(manager.luaServer(a.resolve("control.lua")));
+        } finally {
+            errors.forEach(Notification::expire);
+        }
+    }
+
+    public void testFailedSetupReleasesOnlyBrokenModsAndRetriesChangedInputs() throws Exception {
+        Path broken = mod("alpha", "first"), healthy = mod("beta", "second");
+        attach(List.of(broken, healthy));
+        var project = getProject();
+        var modules = FactorioModules.get(project);
+        var tools = FactorioToolchain.get().settings(project);
+        installTestGenerator();
+        var missing = FactorioInstallation.create("Missing docs", temporary.resolve("missing/bin/x64/factorio").toString());
+        tools.installations.add(missing);
+        var overrides = FactorioModuleSettings.get(modules.module(modules.containing(broken)));
+        overrides.installationId = missing.id;
+        var errors = setupNotifications();
+        var manager = FactorioServerManager.get(project);
+        FactorioSettings.get(project).serviceMode = "ENABLED";
+        try {
+            await(CompletableFuture.runAsync(modules::reconcile));
+            eventually(() -> !errors.isEmpty());
+            PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+            var brokenFile = file(broken.resolve("control.lua"));
+            assertEquals("EmmyLua", EmmyLuaServerRouting.getServerId(project, brokenFile));
+            assertFalse(EmmyLuaServerRouting.getOwnedRoots(project).contains(broken));
+            assertTrue(errors.getFirst().getContent().contains("alpha"));
+            var id = manager.luaServer(healthy.resolve("control.lua"));
+            assertNotNull(LanguageServersRegistry.getInstance().getServerDefinition(id));
+            var healthyServer = server(id);
+            eventually(() -> {
+                try { return definitions(healthyServer, healthy.resolve("control.lua"), 0, 20).contains("beta/init.lua"); }
+                catch (Exception e) { return false; }
+            });
+            await(CompletableFuture.runAsync(modules::reconcile));
+            assertEquals(1, errors.size());
+            overrides.installationId = "";
+            overrides.overrideDependencies = true;
+            overrides.dependencies = temporary.resolve("missing-dep").toString();
+            await(CompletableFuture.runAsync(modules::reconcile));
+            eventually(() -> errors.size() == 2);
+            assertTrue(errors.getLast().getContent().contains("missing-dep"));
+            assertNull(manager.luaServer(broken.resolve("control.lua")));
+            mod("missing-dep", "helper");
+            await(CompletableFuture.runAsync(modules::reconcile));
+            eventually(() -> manager.luaServer(broken.resolve("control.lua")) != null);
+            assertNotNull(LanguageServersRegistry.getInstance().getServerDefinition(manager.luaServer(broken.resolve("control.lua"))));
+            assertSame(healthyServer.getServer(), server(id).getServer());
+        } finally {
+            errors.forEach(Notification::expire);
+        }
+    }
+
     public void testDefaultServerRespectsRootOwnershipAndRelease() throws Exception {
         // Keep LSP4IJ progress consumption asynchronous in the IDE test environment.
         String previous = System.getProperty("intellij.progress.task.ignoreHeadless");
