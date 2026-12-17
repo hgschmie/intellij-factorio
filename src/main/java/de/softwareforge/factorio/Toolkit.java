@@ -1,7 +1,5 @@
 package de.softwareforge.factorio;
 
-import com.intellij.ide.plugins.PluginManagerCore;
-import com.intellij.openapi.extensions.PluginId;
 import com.intellij.openapi.project.Project;
 import java.nio.file.*;
 import java.util.*;
@@ -11,7 +9,9 @@ public final class Toolkit {
     public static Path root(Project p) { return Path.of(Objects.requireNonNull(p.getBasePath(), "Open a project directory first")); }
     public static Path cli(Project p) {
         String override = FactorioToolchain.forProject(p).cli;
-        return override.isBlank() ? PluginManagerCore.getPlugin(PluginId.getId("de.softwareforge.factorio")).getPluginPath().resolve("fmtk/fmtk-cli.js") : Path.of(override);
+        if (!override.isBlank()) return Path.of(override);
+        var plugin = Objects.requireNonNull(FactorioCompatibility.plugin("de.softwareforge.factorio"), "FDE is unavailable");
+        return plugin.getPluginPath().resolve("fmtk/fmtk-cli.js");
     }
     public static List<String> command(Project p, String... args) {
         var result = new ArrayList<String>(); result.add(FactorioToolchain.forProject(p).node); result.add(cli(p).toString()); result.addAll(List.of(args)); return result;

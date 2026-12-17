@@ -131,6 +131,8 @@ public final class FactorioDebug {
             return state;
         }
         @Override public void checkConfiguration() throws RuntimeConfigurationException {
+            String problem = FactorioCompatibility.debugProblem();
+            if (problem != null) throw new RuntimeConfigurationError(problem);
             if (!modModule.isBlank() && FactorioModules.get(getProject()).mods().stream().noneMatch(m->m.module().equals(modModule))) throw new RuntimeConfigurationError("Factorio module is missing or invalid: " + modModule);
             if (!Files.isExecutable(Path.of(launchPaths(getOptions(), getProject(), modModule).factorio))) throw new RuntimeConfigurationError("Select an executable Factorio installation");
             try { new FactorioLaunch(getLaunchConfiguration()); }
@@ -281,6 +283,9 @@ public final class FactorioDebug {
         }
         private synchronized void closeFileLog() { if(dapLog!=null) dapLog.close(); }
         @Override public ProcessHandler startServer() throws com.intellij.execution.ExecutionException {
+            // Generic LSP4IJ configurations bypass the Factorio configuration check.
+            String problem = FactorioCompatibility.debugProblem();
+            if (problem != null) throw new com.intellij.execution.ExecutionException(problem);
             handler = new FactorioDebugProcessHandler(adapterCommand(installation.factorio, settings.getWorkingDirectory()));
             handler.onStopRequested(restart::cancel);
             com.intellij.execution.process.ProcessTerminatedListener.attach(handler);

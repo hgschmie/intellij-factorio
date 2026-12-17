@@ -28,6 +28,7 @@ public final class FactorioModules implements Disposable {
     private volatile List<Object> previousFingerprint = List.of();
     private volatile ProgressIndicator running;
     private boolean started;
+    private boolean compatibilityReported;
     public FactorioModules(Project project) { this.project=project; }
     public static FactorioModules get(Project project) { return project.getService(FactorioModules.class); }
     public List<ModDiscovery.Mod> mods() { return snapshot.mods(); }
@@ -55,13 +56,18 @@ public final class FactorioModules implements Disposable {
         if(started)return; started=true;
         var bus=project.getMessageBus().connect(this);
         bus.subscribe(ProjectTopics.PROJECT_ROOTS,new ModuleRootListener(){ @Override public void rootsChanged(ModuleRootEvent event){ schedule(); } });
-        bus.subscribe(VirtualFileManager.VFS_CHANGES,new BulkFileListener(){ @Override public void after(List<? extends VFileEvent> events){
-            if (events.stream().anyMatch(e -> e.getPath().endsWith("/info.json")
-                || e.getPath().endsWith("/runtime-api.json") || e.getPath().endsWith("/prototype-api.json")
-                || e.getPath().endsWith(".zip") || e instanceof com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
-                || e instanceof com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
-                || e instanceof com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent)) schedule();
-        }});
+        bus.subscribe(VirtualFileManager.VFS_CHANGES, new BulkFileListener() {
+            @Override public void before(List<? extends VFileEvent> events) {
+                FactorioFileTypes.beforePathsChange(project, events);
+            }
+            @Override public void after(List<? extends VFileEvent> events) {
+                if (events.stream().anyMatch(e -> e.getPath().endsWith("/info.json")
+                    || e.getPath().endsWith("/runtime-api.json") || e.getPath().endsWith("/prototype-api.json")
+                    || e.getPath().endsWith(".zip") || e instanceof com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
+                    || e instanceof com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
+                    || e instanceof com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent)) schedule();
+            }
+        });
         schedule();
     }
     public void schedule() { if(!project.isDisposed()){ alarm.cancelAllRequests(); alarm.addRequest(this::reconcile,500); } }
@@ -85,7 +91,9 @@ public final class FactorioModules implements Disposable {
         if(candidates.isEmpty()) candidates.add(new ModDiscovery.Candidate(project.getName(),Toolkit.root(project)));
         var discovered = ModDiscovery.discover(candidates);
         errors.addAll(discovered.errors());
+        var previous = snapshot;
         snapshot = new ModDiscovery.Result(discovered.mods(), List.copyOf(errors));
+        if (!previous.mods().equals(snapshot.mods())) FactorioFileTypes.rootsChanged();
         refreshLocations();
     }
 
@@ -159,6 +167,14 @@ public final class FactorioModules implements Disposable {
         previousFingerprint = inputs;
         if (running != null) running.cancel();
         for (String error : errors()) FactorioActions.report(project, error, true);
+        String problem = FactorioCompatibility.problem();
+        if (problem != null) {
+            if (!mods().isEmpty() && !compatibilityReported) {
+                compatibilityReported = true;
+                FactorioActions.report(project, problem, true);
+            }
+            return null;
+        }
         var manager = FactorioServerManager.get(project);
         if (mods().isEmpty() || !FactorioSettings.servicesEnabled(project)) {
             manager.configure(List.of());
@@ -193,6 +209,7 @@ public final class FactorioModules implements Disposable {
     @Override public void dispose() {
         var indicator = running;
         if (indicator != null) indicator.cancel();
+        if (!mods().isEmpty()) FactorioFileTypes.rootsChanged();
     }
     public static final class Startup implements StartupActivity.DumbAware {
         @Override public void runActivity(Project project) { get(project).start(); }

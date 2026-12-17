@@ -7,6 +7,10 @@ import com.intellij.notification.Notifications;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
+import com.intellij.openapi.fileEditor.TextEditor;
+import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider;
+import com.intellij.openapi.fileTypes.FileTypeManager;
+import com.intellij.openapi.fileTypes.PlainTextFileType;
 import com.intellij.psi.PsiManager;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -14,6 +18,7 @@ import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.util.ThrowableRunnable;
 import com.redhat.devtools.lsp4ij.*;
 import org.eclipse.lsp4j.*;
 import java.nio.file.*;
@@ -540,6 +545,198 @@ public class PerModServersTest extends HeavyPlatformTestCase {
             assertNull(registry.getServerDefinition(id.replace(".lua.",".locale.")));
             assertFalse("Registry notifications must all be on EDT: "+callbacks,callbacks.contains(false));
         } finally { registry.removeLanguageServerDefinitionListener(listener); }
+    }
+
+    public void testOpenResourcesFollowFileMovedIntoLocaleFolder() throws Exception {
+        var root = mod("alpha", "value");
+        var source = FactorioLocaleFileTypeTest.createFile(temporary.resolve("incoming/messages.cfg"), "[item]\nkey=Value\n");
+        var incoming = source.getParent();
+        var locale = file(root.resolve("locale/en"));
+        checkLocalePathChange(root, source, () -> source.move(this, locale), () -> source.move(this, incoming));
+    }
+
+    public void testOpenResourcesFollowRenamedLocaleFolder() throws Exception {
+        var root = mod("alpha", "value");
+        var folder = root.resolve("scenarios/arena/locales");
+        var source = FactorioLocaleFileTypeTest.createFile(folder.resolve("en/messages.cfg"), "[item]\nkey=Value\n");
+        var directory = file(folder);
+        checkLocalePathChange(root, source, () -> directory.rename(this, "locale"), () -> directory.rename(this, "locales"));
+    }
+
+    private void checkLocalePathChange(Path root, VirtualFile source,
+                                       ThrowableRunnable<Exception> change, ThrowableRunnable<Exception> undo) throws Exception {
+        attach(List.of(root));
+        var modules = FactorioModules.get(getProject());
+        modules.start();
+        modules.reconcile();
+        var mods = modules.mods();
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+        var tab = (TextEditor) TextEditorProvider.getInstance().createEditor(getProject(), source);
+        try {
+            eventually(tab::isEditorLoaded);
+            PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+            var editor = tab.getEditor();
+            BooleanSupplier highlighted = () -> editor.getHighlighter().createIterator(0).getTokenType() == FactorioLocaleHighlighter.SECTION;
+            assertSame(PlainTextFileType.INSTANCE, source.getFileType());
+            assertFalse(highlighted.getAsBoolean());
+            WriteAction.run(change);
+            assertSame(FactorioLocaleFileType.INSTANCE, source.getFileType());
+            eventually(highlighted);
+            WriteAction.run(undo);
+            assertSame(PlainTextFileType.INSTANCE, source.getFileType());
+            eventually(() -> !highlighted.getAsBoolean());
+            assertEquals(mods, modules.mods());
+        } finally {
+            com.intellij.openapi.util.Disposer.dispose(tab);
+        }
+    }
+
+    public void testOpenResourcesFollowRenamedMod() throws Exception {
+        checkOpenResourcesAfterRelocation(false);
+    }
+
+    public void testOpenResourcesFollowMovedMod() throws Exception {
+        checkOpenResourcesAfterRelocation(true);
+    }
+
+    private void checkOpenResourcesAfterRelocation(boolean move) throws Exception {
+        var path = mod("alpha", "value");
+        var root = file(path);
+        var destination = file(Files.createDirectories(temporary.resolve("elsewhere")));
+        var locale = file(path.resolve("locale/en/test.cfg"));
+        var changelog = FactorioLocaleFileTypeTest.createFile(path.resolve("changelog.txt"), "Version: 0.1.0\n");
+        attach(List.of(path));
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+
+        var provider = TextEditorProvider.getInstance();
+        var psi = PsiManager.getInstance(getProject());
+        var editor = (TextEditor) provider.createEditor(getProject(), locale);
+        var notes = provider.createEditor(getProject(), changelog);
+        try {
+            assertSame(FactorioChangelogFileType.LANGUAGE, psi.findFile(changelog).getLanguage());
+            var text = editor.getEditor();
+            eventually(() -> text.getHighlighter().createIterator(0).getTokenType() == FactorioLocaleHighlighter.SECTION);
+            WriteAction.run(() -> {
+                if (move) root.move(this, destination);
+                else root.rename(this, "alpha_0.2.0");
+            });
+            // IntelliJ can reclassify open tabs before FDE discovers the new content root.
+            com.intellij.util.FileContentUtilCore.reparseFiles(locale, changelog);
+            assertSame(PlainTextFileType.INSTANCE, locale.getFileType());
+            assertSame(PlainTextFileType.INSTANCE, changelog.getFileType());
+            assertNotSame(FactorioChangelogFileType.LANGUAGE, psi.findFile(changelog).getLanguage());
+            eventually(() -> text.getHighlighter().createIterator(0).getTokenType() != FactorioLocaleHighlighter.SECTION);
+            var modules = FactorioModules.get(getProject());
+            modules.refresh();
+            assertEquals(root.toNioPath(), modules.mods().getFirst().root());
+            PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+            assertSame(FactorioLocaleFileType.INSTANCE, locale.getFileType());
+            assertSame(FactorioChangelogFileType.LANGUAGE, psi.findFile(changelog).getLanguage());
+            eventually(() -> text.getHighlighter().createIterator(0).getTokenType() == FactorioLocaleHighlighter.SECTION);
+        } finally {
+            com.intellij.openapi.util.Disposer.dispose(notes);
+            com.intellij.openapi.util.Disposer.dispose(editor);
+        }
+    }
+
+    public void testOpenResourcesRefreshDespiteLookupsDuringSetup() throws Exception {
+        Path mod = mod("alpha", "value"), dep = mod("dependency", "helper");
+        var data = Files.createDirectories(temporary.resolve("data"));
+        var base = FactorioLocaleFileTypeTest.createFile(data.resolve("base/locale/en/base.cfg"), "[base]\nkey=Game\n");
+        var locale = file(dep.resolve("locale/en/test.cfg"));
+        var changelog = FactorioLocaleFileTypeTest.createFile(dep.resolve("changelog.txt"), "Version: 1.0.0\n");
+        var scope = scope(mod, List.of(dep));
+        var manager = FactorioServerManager.get(getProject());
+        FactorioModules.get(getProject()).reconcile();
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+
+        // The test editor manager wraps bare editors without the normal highlighter change listener.
+        var provider = TextEditorProvider.getInstance();
+        var open = new HashMap<VirtualFile, TextEditor>();
+        var types = FileTypeManager.getInstance();
+        var psi = PsiManager.getInstance(getProject());
+        try {
+            for (var file : List.of(locale, base, changelog)) {
+                assertSame(PlainTextFileType.INSTANCE, file.getFileType());
+                open.put(file, (TextEditor) provider.createEditor(getProject(), file));
+            }
+            assertNotSame(FactorioChangelogFileType.LANGUAGE, psi.findFile(changelog).getLanguage());
+            manager.configure(List.of(new ModLanguageScope(mod, scope.name(), scope.workspace(),
+                List.of(data), scope.dependencies(), scope.config())));
+            // A server can ask the registry for the new type before the queued editor refresh.
+            assertSame(FactorioLocaleFileType.INSTANCE, types.getFileTypeByFile(locale));
+            assertSame(FactorioLocaleFileType.INSTANCE, types.getFileTypeByFile(base));
+            assertSame(FactorioChangelogFileType.INSTANCE, types.getFileTypeByFile(changelog));
+            PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+            assertSame(FactorioChangelogFileType.LANGUAGE, psi.findFile(changelog).getLanguage());
+            for (var file : List.of(locale, base)) {
+                var editor = open.get(file).getEditor();
+                eventually(() -> editor.getHighlighter().createIterator(0).getTokenType() == FactorioLocaleHighlighter.SECTION);
+            }
+        } finally {
+            open.values().forEach(com.intellij.openapi.util.Disposer::dispose);
+        }
+    }
+
+    public void testFmtkOnlyClaimsNestedLocalesAndRootChangelogsInModsAndDependencies() throws Exception {
+        Path mod = mod("alpha", "value"), dep = mod("dependency", "helper");
+        var scenario = mod.resolve("scenarios/arena/locale/en/arena.cfg");
+        var locales = List.of(mod.resolve("docs/locale/en/sample.cfg"), scenario,
+            mod.resolve("campaigns/c/level-01/locale/en/l.cfg"), mod.resolve("tutorials/t/locale/en/t.cfg"),
+            dep.resolve("locale/en/test.cfg"), dep.resolve("scenarios/arena/locale/de/arena.cfg"));
+        var unrelated = List.of(mod.resolve("docs/changelog.txt"), mod.resolve("docs/locale/en/deep/other.cfg"),
+            temporary.resolve("alpha-other/locale/en/test.cfg"));
+        for (var path : locales) {
+            String text = path.equals(scenario) ? "[arena]\ntitle=Welcome\ntitle=Duplicate\n" : "key=value";
+            FactorioLocaleFileTypeTest.createFile(path, text);
+        }
+        var control = Files.writeString(mod.resolve("control.lua"), "local key = 'arena.title'\n");
+        for (var path : unrelated) FactorioLocaleFileTypeTest.createFile(path, "Unrelated notes");
+        var changelog = Files.writeString(dep.resolve("changelog.txt"), "Version: 0.1.0\n");
+        var data = Files.createDirectories(temporary.resolve("data"));
+        var base = data.resolve("base/locale/en/base.cfg");
+        FactorioLocaleFileTypeTest.createFile(base, "key=base");
+        attach(List.of(mod));
+        // Let scheduled module discovery finish while services are disabled, before installing the test scope.
+        for (int n = 0; n < 60; n++) {
+            PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+            Thread.sleep(20);
+        }
+        FactorioSettings.get(getProject()).serviceMode = "ENABLED";
+        var manager = FactorioServerManager.get(getProject());
+        var scope = scope(mod, List.of(dep));
+        manager.configure(List.of(new ModLanguageScope(mod, scope.name(), scope.workspace(),
+            List.of(data), scope.dependencies(), scope.config())));
+        var accessor = LanguageServiceAccessor.getInstance(getProject());
+        var id = manager.luaServer(control).replace(".lua.", ".locale.");
+        var paths = new ArrayList<>(locales);
+        paths.add(changelog);
+        paths.add(base);
+        paths.addAll(unrelated);
+        for (Path path : paths) {
+            var resource = file(path);
+            assertEquals(path.toString(), locales.contains(path) || base.equals(path),
+                resource.getFileType() == FactorioLocaleFileType.INSTANCE);
+            assertEquals(path.toString(), changelog.equals(path), resource.getFileType() == FactorioChangelogFileType.INSTANCE);
+            var psi = Objects.requireNonNull(PsiManager.getInstance(getProject()).findFile(resource));
+            var servers = await(accessor.getLanguageServers(psi, null, null));
+            assertEquals(path.toString(), locales.contains(path) || changelog.equals(path),
+                servers.stream().anyMatch(item -> id.equals(item.getServerDefinition().getId())));
+        }
+        var editors = com.intellij.openapi.fileEditor.FileEditorManager.getInstance(getProject());
+        var scenarioFile = file(scenario);
+        editors.openFile(scenarioFile, true);
+        try {
+            var store = FactorioProblems.get(getProject());
+            eventually(() -> store.snapshot().problems().stream().anyMatch(p ->
+                p.file().equals(scenario) && p.source().equals("factorio-locale")));
+            var fmtk = server(id);
+            fmtk.getServer().getTextDocumentService().didOpen(new DidOpenTextDocumentParams(
+                new TextDocumentItem(control.toUri().toString(), "lua", 1, Files.readString(control))));
+            assertTrue(definitions(fmtk, control, 0, 17).contains("scenarios/arena/locale/en/arena.cfg"));
+        } finally {
+            editors.closeFile(scenarioFile);
+        }
     }
 
     public void testIndependentLuaAndLocaleServersAndRemoval() throws Exception {

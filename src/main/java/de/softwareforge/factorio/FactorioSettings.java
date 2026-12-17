@@ -24,6 +24,7 @@ public final class FactorioSettings implements PersistentStateComponent<Factorio
     private Data data = fresh();
     private static Data fresh() { var d=new Data(); d.schemaVersion=1; return d; }
     public static boolean servicesEnabled(Project p) {
+        if (FactorioCompatibility.problem() != null) return false;
         var s=get(p);
         return "ENABLED".equals(s.serviceMode) || ("AUTO".equals(s.serviceMode) && !FactorioModules.get(p).mods().isEmpty());
     }

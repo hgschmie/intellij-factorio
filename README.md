@@ -156,6 +156,16 @@ includes the customized analyzer for x86_64 and arm64 on macOS, Linux and Window
 LSP4IJ 0.30.3 includes the workspace diagnostic pulls and cache notifications used
 by the Factorio Problems tab. Development builds use the release specified in `lsp4ij.lock`.
 
+Starting with **1.1.2-dev**, FDE checks for LSP4IJ 0.30.3 or later and the
+EmmyLua2 companion 0.30.0-228 or later with FDE's mod routing support. A newer
+EmmyLua2 version can still lack those hooks. If a mod project reports an
+incompatible plugin, install the companion from the FDE release and update
+LSP4IJ in **Settings → Plugins** as indicated, then restart the IDE.
+**Tools → Factorio → Check Factorio Toolchain** repeats the check. Until the
+plugins are compatible, FDE leaves Lua files to the default server and skips
+Factorio language services. Debugging requires LSP4IJ 0.30.3 or later and
+remains available if only EmmyLua2 needs updating.
+
 For standalone Lua programs that load `emmy_core`, LSP4IJ includes the
 **EmmyLua Debug Adapter (Lua)** template. Under **Settings → Build, Execution,
 Deployment → Debugger → Debug Adapter Protocol**, click **+**, then **Choose
@@ -279,7 +289,14 @@ Factorio guards its formatting feature against selection of another mod's server
 the upstream LSP4IJ fix applies file enablement to its shared selection helpers.
 This corrects silent formatting failures with several module servers running.
 
-Locale `.cfg` files have native syntax highlighting for sections, keys, comments,
+In **1.1.2-dev**, FDE recognizes `changelog.txt` directly under a discovered mod
+root and `locale/<language>/*.cfg` at any depth in the mod, including scenarios,
+campaigns and tutorials. This also applies to configured dependency mods.
+Locale files in the game's loaded data library get highlighting for reference.
+FDE leaves their contents out of the mod's FMTK index. Other files keep their
+IDE associations, including `config-path.cfg` and changelogs in subdirectories.
+
+Locale files have native syntax highlighting for sections, keys, comments,
 placeholders, rich-text tags, and newline escapes. Customize colors under
 **Editor → Color Scheme → Factorio Locale**. Highlighting works without a running
 language server; FMTK continues to provide diagnostics and navigation.

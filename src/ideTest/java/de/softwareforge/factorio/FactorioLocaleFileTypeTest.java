@@ -1,25 +1,59 @@
 package de.softwareforge.factorio;
 
 import com.intellij.openapi.fileTypes.FileTypeManager;
-import com.intellij.openapi.fileTypes.UnknownFileType;
+import com.intellij.openapi.fileTypes.FileTypeEvent;
+import com.intellij.openapi.fileTypes.FileTypeListener;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.vfs.LocalFileSystem;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.HeavyPlatformTestCase;
-import com.intellij.testFramework.LightVirtualFile;
+import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 public class FactorioLocaleFileTypeTest extends HeavyPlatformTestCase {
-    public void testCfgIsRegisteredAndCanBeOpenedAsText() {
+    static VirtualFile createFile(Path path, String text) throws Exception {
+        Files.createDirectories(path.getParent());
+        Files.writeString(path, text);
+        var file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path);
+        assertNotNull(file);
+        return file;
+    }
+
+    public void testOnlyModLocalesAreRecognizedAndCanBeOpenedAsText() throws Exception {
         FactorioSettings.get(getProject()).serviceMode="DISABLED";
-        var type=FileTypeManager.getInstance().getFileTypeByFileName("messages.cfg");
-        assertSame(FactorioLocaleFileType.INSTANCE,type);
-        assertNotSame(UnknownFileType.INSTANCE,type);
+        var type = FactorioLocaleFileType.INSTANCE;
+        assertNotSame(type, FileTypeManager.getInstance().getFileTypeByFileName("messages.cfg"));
+        Path root = Toolkit.root(getProject());
+        var nested = createFile(root.resolve("other/locale/en/test.cfg"), "key=value");
+        assertNotSame(type, nested.getFileType());
+        var changes = new java.util.concurrent.atomic.AtomicInteger();
+        ApplicationManager.getApplication().getMessageBus().connect(getTestRootDisposable())
+            .subscribe(FileTypeManager.TOPIC, new FileTypeListener() {
+                @Override public void fileTypesChanged(FileTypeEvent event) { changes.incrementAndGet(); }
+            });
+        createFile(root.resolve("info.json"), "{\"name\":\"test\",\"version\":\"0.1.0\",\"factorio_version\":\"2.1\"}");
+        FactorioModules.get(getProject()).refresh();
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+        assertSame(type, nested.getFileType());
+        for (String name : new String[]{"messages.cfg", "locale/test.cfg", "locale/en/nested/test.cfg",
+                "other/locale/en/nested/test.cfg", "config-path.cfg"}) {
+            assertNotSame(name, type, createFile(root.resolve(name), "setting=true").getFileType());
+        }
         assertSame(FactorioIcons.FACTORIO,type.getIcon());
         assertFalse(type.isBinary());
-        var file=new LightVirtualFile("messages.cfg","[entity-name]\nlocomotive=Locomotive\n");
+        var file=createFile(root.resolve("locale/en/messages.cfg"),"[entity-name]\nlocomotive=Locomotive\n");
         assertSame(type,file.getFileType());
         var document=FileDocumentManager.getInstance().getDocument(file);
         assertNotNull(document);
         assertEquals("[entity-name]\nlocomotive=Locomotive\n",document.getText());
         assertNotSame(type,FileTypeManager.getInstance().getFileTypeByFileName("control.lua"));
+        Files.delete(root.resolve("info.json"));
+        FactorioModules.get(getProject()).refresh();
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+        assertNotSame(type, nested.getFileType());
+        assertEquals("Mod discovery and removal should not broadcast IDE-wide file type changes", 0, changes.get());
     }
     public void testLocaleHighlightingAndIncrementalRestart() {
         var highlighter = com.intellij.openapi.fileTypes.SyntaxHighlighterFactory.getSyntaxHighlighter(

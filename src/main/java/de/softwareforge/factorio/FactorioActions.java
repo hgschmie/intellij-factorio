@@ -79,12 +79,21 @@ public final class FactorioActions {
         }
     }
     public static final class Generate extends ProjectAction {
-        @Override public void actionPerformed(AnActionEvent e) { Project p=e.getProject(); if(p!=null) background(p,"Generate Factorio API",Toolkit.root(p),(indicator,log)->Definitions.generate(p,indicator,log)); }
+        @Override public void actionPerformed(AnActionEvent e) {
+            Project project = e.getProject();
+            if (project == null) return;
+            String problem = FactorioCompatibility.problem();
+            if (problem != null) report(project, problem, true);
+            else background(project, "Generate Factorio API", Toolkit.root(project),
+                (indicator, log) -> Definitions.generate(project, indicator, log));
+        }
     }
     public static final class Diagnose extends ProjectAction {
         @Override public void actionPerformed(AnActionEvent e) {
             Project p=e.getProject();if(p==null)return;
             background(p,"Check Factorio Toolchain",Toolkit.root(p),(indicator,log)->{
+                String problem = FactorioCompatibility.problem();
+                if (problem != null) throw new IllegalStateException(problem);
                 var s=FactorioToolchain.forProject(p);
                 Processes.get(p).run(List.of(s.node,"--version"),Toolkit.root(p),Map.of(),indicator,log);
                 Processes.get(p).run(List.of(s.node,"-e", CommandEnvironment.TOOL_PATHS),Toolkit.root(p),Map.of(),indicator,log);

@@ -1,12 +1,15 @@
 package de.softwareforge.factorio;
 
 import com.intellij.analysis.problemsView.toolWindow.ProblemsViewPanelProvider;
+import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.ui.SearchTextField;
 import com.intellij.ui.treeStructure.Tree;
+import com.intellij.util.FileContentUtilCore;
 import com.intellij.util.ui.UIUtil;
 import com.redhat.devtools.lsp4ij.client.features.LSPDiagnosticFeature;
 import org.eclipse.lsp4j.*;
@@ -85,6 +88,26 @@ public class FactorioProblemsTest extends HeavyPlatformTestCase {
             javax.imageio.ImageIO.write(image,"png",root.resolve("factorio-problems.png").toFile());
         } finally { Disposer.dispose(panel); }
     }
+    public void testReparseKeepsProblemsButRenameClearsThem() throws Exception {
+        var module = new FactorioProblemsModel.Module(root.resolve("mod"), "mod");
+        var store = FactorioProblems.get(getProject());
+        store.configure(List.of(module));
+        var file = file("mod/locale/en/test.cfg");
+        var editors = FileEditorManager.getInstance(getProject());
+        editors.openFile(file, true);
+        try {
+            store.update(store.register(module), module, file, List.of(diagnostic("Duplicate key", DiagnosticSeverity.Error)),
+                new LSPDiagnosticFeature(), "factorio-locale");
+            assertEquals(1, store.snapshot().problems().size());
+            FileContentUtilCore.reparseFiles(file);
+            assertEquals(1, store.snapshot().problems().size());
+            WriteAction.run(() -> file.rename(this, "renamed.cfg"));
+            assertTrue(store.snapshot().problems().isEmpty());
+        } finally {
+            editors.closeFile(file);
+        }
+    }
+
     public void testAllSeverityCountsAndFilters() throws Exception {
         var module=new FactorioProblemsModel.Module(root.resolve("mod"),"mod");
         var store=FactorioProblems.get(getProject());store.configure(List.of(module));

@@ -175,6 +175,7 @@ public final class FactorioServerManager implements Disposable {
         if (disposed || project.isDisposed()) return;
         var old = scopes;
         scopes = List.copyOf(next);
+        if (!old.equals(next)) FactorioFileTypes.rootsChanged();
         FactorioProblems.get(project).configure(next.stream().map(this::problemModule).toList());
         var desired = new LinkedHashMap<String,Definition>();
         for (var scope : next) for (boolean lua : List.of(true,false)) {
@@ -219,9 +220,20 @@ public final class FactorioServerManager implements Disposable {
         String path = file.getCanonicalPath();
         return Path.of(path == null ? file.getPath() : path);
     }
-    private static boolean accepts(VirtualFile file, boolean lua) {
-        return lua ? "lua".equals(file.getExtension()) : "lua".equals(file.getExtension()) ||
-            file.getName().equals("changelog.txt") || file.getPath().matches(".*/locale/[^/]+/[^/]+\\.cfg");
+    private boolean hasModResource(FactorioFileTypes.Resource resource) {
+        return scopes.stream().anyMatch(scope -> resource.belongsTo(scope.root())
+            || scope.dependencies().stream().anyMatch(resource::belongsTo));
+    }
+    boolean recognizes(FactorioFileTypes.Resource resource) {
+        // Highlight locale files in the game's data library without adding it to FMTK's mod workspace.
+        return hasModResource(resource) || (resource.locale() && scopes.stream()
+            .anyMatch(scope -> scope.libraries().stream().anyMatch(resource::belongsTo)));
+    }
+    private boolean accepts(VirtualFile file, boolean lua) {
+        if ("lua".equals(file.getExtension())) return true;
+        if (lua) return false;
+        var resource = FactorioFileTypes.candidate(file);
+        return resource != null && hasModResource(resource);
     }
     public void retain(List<ModDiscovery.Mod> mods) {
         var snapshot = List.copyOf(mods);
@@ -308,6 +320,7 @@ public final class FactorioServerManager implements Disposable {
         List<Definition> removed;
         synchronized (this) {
             disposed = true;
+            if (!scopes.isEmpty()) FactorioFileTypes.rootsChanged();
             scopes = List.of();
             removed = List.copyOf(definitions.values());
             removed.forEach(d -> d.active = false);

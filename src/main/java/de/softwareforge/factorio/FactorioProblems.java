@@ -27,7 +27,7 @@ public final class FactorioProblems implements Disposable {
         project.getMessageBus().connect(this).subscribe(VirtualFileManager.VFS_CHANGES,new BulkFileListener() {
             @Override public void before(List<? extends VFileEvent> events) {
                 for(var event:events) if(event instanceof VFileDeleteEvent || event instanceof VFileMoveEvent
-                    || event instanceof VFilePropertyChangeEvent change && change.getPropertyName().equals(VirtualFile.PROP_NAME)) {
+                    || event instanceof VFilePropertyChangeEvent change && change.isRename()) {
                     Path path=Path.of(event.getPath());
                     var file=event.getFile();
                     if(file!=null && file.getCanonicalPath()!=null) path=Path.of(file.getCanonicalPath());
