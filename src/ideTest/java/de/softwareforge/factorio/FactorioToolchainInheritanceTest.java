@@ -157,6 +157,26 @@ public class FactorioToolchainInheritanceTest extends HeavyPlatformTestCase {
         assertTrue(data.getColoredText().isEmpty());
     }
 
+    public void testLaunchHonorsRunConfigBeforeInstallationDefaults() throws Exception {
+        var installation = FactorioToolchain.forProject(getProject());
+        Path config = Files.createDirectories(installation.homeDirectory().resolve("config")).resolve("config.ini");
+        Files.createFile(config);
+        var launch = new java.util.HashMap<String, Object>();
+        for (var args : java.util.List.of(
+                java.util.List.of("--config", "test profile/config.ini"),
+                java.util.List.of("--disable-audio", "--config=test.ini"),
+                java.util.List.of("-c", "own.ini"),
+                java.util.List.of("-c=own.ini", "--mod-directory", "test mods"),
+                java.util.List.of("--config=test.ini", "--mod-directory", "other mods"))) {
+            launch.put("factorioArgs", args);
+            FactorioDebug.applyHome(launch, installation);
+            assertEquals(args, launch.get("factorioArgs"));
+        }
+        launch.put("factorioArgs", java.util.List.of("--mod-directory=custom"));
+        FactorioDebug.applyHome(launch, installation);
+        assertEquals(java.util.List.of("--mod-directory=custom", "--config", config.toString()), launch.get("factorioArgs"));
+    }
+
     public void testLaunchUsesTheDetectedPortableModsDirectory() throws Exception {
         var portable = modRoot.getParent().getParent();
         Files.writeString(portable.resolve("config-path.cfg"), "use-system-read-write-data-directories=false");

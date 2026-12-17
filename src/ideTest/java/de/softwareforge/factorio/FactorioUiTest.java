@@ -1,9 +1,13 @@
 package de.softwareforge.factorio;
 
+import com.google.gson.JsonParser;
+import com.intellij.execution.configurations.ConfigurationTypeUtil;
+import com.intellij.openapi.options.ConfigurationException;
 import com.intellij.openapi.ui.TextFieldWithBrowseButton;
 import com.intellij.openapi.util.IconLoader;
 import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.openapi.actionSystem.ActionManager;
+import com.redhat.devtools.lsp4ij.dap.configurations.DAPRunConfiguration;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -104,6 +108,74 @@ public class FactorioUiTest extends HeavyPlatformTestCase {
         assertFalse(restored.getOptions().getDapLogToFile());
         assertEquals(FactorioDebug.Options.defaultLogDirectory(),restored.getOptions().logDirectory());
     }
+    public void testEmptyGenericDapConfigurationUsesFactorioDefaults() throws Exception {
+        FactorioSettings.get(getProject()).serviceMode = "DISABLED";
+        var type = ConfigurationTypeUtil.findConfigurationType("DAPConfiguration");
+        var run = (DAPRunConfiguration) type.getConfigurationFactories()[0].createTemplateConfiguration(getProject());
+        run.setServerId(FactorioDebug.ID);
+        run.setLaunchConfiguration("");
+        assertNull(run.getLaunchConfiguration());
+        var editor = new FactorioDebug.Editor(getProject());
+        editor.resetEditorFrom(run);
+        assertNull(run.getLaunchConfiguration());
+        editor.applyEditorTo(run);
+        var defaults = new FactorioDebug.Configuration(getProject(), new FactorioDebug.Factory(new FactorioDebug.Type()), "Default");
+        assertEquals(defaults.getLaunchConfiguration(), run.getLaunchConfiguration());
+    }
+
+    public void testRunEditorPreservesSharedLaunchOptions() throws Exception {
+        FactorioSettings.get(getProject()).serviceMode = "DISABLED";
+        var run = new FactorioDebug.Configuration(getProject(), new FactorioDebug.Factory(new FactorioDebug.Type()), "Shared");
+        String launch = """
+            {"request":"launch", "followSymlinks":false, "custom":{"value":[1,null,true]},
+             "factorioArgs":["--disable-audio","--config=old.ini","--load-game","a save.zip","--verbose"]}
+            """;
+        run.setLaunchConfiguration(launch);
+        var editor = new FactorioDebug.Editor(getProject());
+        editor.resetEditorFrom(run);
+        var panel = editor.createEditor();
+        children(panel, JCheckBox.class).stream().filter(c -> "Enable DAP logging".equals(c.getText()))
+            .findFirst().orElseThrow().doClick();
+        editor.applyEditorTo(run);
+        assertEquals(launch, run.getLaunchConfiguration());
+
+        assertEquals("old.ini", field(panel, "Config file:").getText());
+        field(panel, "Config file:").setText("  test profile/config.ini  ");
+        editor.applyEditorTo(run);
+        assertEquals(JsonParser.parseString(launch.replace("old.ini", "test profile/config.ini")),
+            JsonParser.parseString(run.getLaunchConfiguration()));
+        field(panel, "Config file:").setText("");
+        editor.applyEditorTo(run);
+        assertEquals(JsonParser.parseString(launch.replace("\"--config=old.ini\",", "")),
+            JsonParser.parseString(run.getLaunchConfiguration()));
+    }
+
+    public void testRunEditorRejectsInvalidLaunchBeforeApplyingOtherChanges() throws Exception {
+        FactorioSettings.get(getProject()).serviceMode = "DISABLED";
+        var run = new FactorioDebug.Configuration(getProject(), new FactorioDebug.Factory(new FactorioDebug.Type()), "Invalid");
+        var editor = new FactorioDebug.Editor(getProject());
+        String valid = run.getLaunchConfiguration();
+        String cwd = run.getWorkingDirectory();
+        for (String invalid : List.of("{\"factorioArgs\":[\"--verbose\"", "{\"factorioArgs\":{}}",
+                "{\"factorioArgs\":[null]}", "{\"factorioArgs\":[123]}", "{unquoted:true}")) {
+            run.setLaunchConfiguration(invalid);
+            editor.resetEditorFrom(run);
+            field(editor.createEditor(), "Working directory:").setText("/edited");
+            try {
+                editor.applyTo(run);
+                fail("Accepted invalid launch configuration " + invalid);
+            } catch (ConfigurationException expected) {
+                assertTrue(expected.getMessage().contains("Factorio"));
+            }
+            assertEquals(invalid, run.getLaunchConfiguration());
+            assertEquals(cwd, run.getWorkingDirectory());
+        }
+        run.setLaunchConfiguration(valid);
+        editor.resetEditorFrom(run);
+        editor.applyTo(run);
+        assertEquals(valid, run.getLaunchConfiguration());
+    }
+
     public void testModBadgesFitProjectTreeIcons() throws Exception {
         var panel = new JPanel(new GridLayout(2, 4));
         for (boolean dark : new boolean[]{false, true}) {

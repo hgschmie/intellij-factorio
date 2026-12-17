@@ -213,8 +213,8 @@ already in the `mods` folder or when the location badge shows an error.
 **Recommended Windows setup.** Give your development installation a
 **Factorio home** such as `C:\FactorioDev`. Keep all your mod checkouts in
 its `mods` folder, for example `C:\FactorioDev\mods\my-mod\info.json`.
-Import each checkout as a separate module and leave **Mod directory** blank
-in the run configuration. FDE appends `mods` to the home path automatically.
+Import each checkout as a separate module and leave **Mod directory** and
+**Config file** blank in the run configuration. FDE appends `mods` to the home path automatically.
 This setup needs no symbolic links.
 
 Hover over the module in the Project view to see its status and the path
@@ -321,11 +321,23 @@ See [acceptance status](docs/ACCEPTANCE.md) for client completion limitations.
 Locale keys and changelog support run alongside EmmyLua2. A **Restart Factorio
 Language Services** action is available; process logs also appear in LSP4IJ.
 
-Create a **Factorio** run configuration and select its module (a sole detected
-module is selected automatically for new configurations). Set the Factorio executable, mod
-directory, save ZIP, config.ini and working directory. For testing, configure a
-separate Factorio write-data directory. Use **Debug** and set Factorio Lua
-breakpoints in the gutter. The debugger talks directly to `factorio --dap`.
+Create a **Factorio** run configuration and select its module. FDE selects a sole
+detected module automatically. You can choose an installation, save ZIP and
+working directory for this run.
+
+In 1.1.2-dev, the game chooses its mods folder in this order.
+
+1. **Mod directory** explicitly selects the folder, even with a custom config file.
+2. With **Mod directory** blank and **Config file** set, Factorio uses the
+   selected `config.ini` to locate its mods under `write-data`.
+3. With both fields blank, FDE uses the installation’s `<Factorio home>/mods`,
+   including when it finds `config/config.ini` there automatically.
+
+To isolate test saves while sharing your development mods, select the test
+profile’s **Config file** and explicitly set **Mod directory** to the development
+folder. The same rules apply to `--config` (or `-c`) and `--mod-directory` in launch arguments.
+Use **Debug** and set Factorio Lua breakpoints in the gutter. The debugger talks
+directly to `factorio --dap`.
 
 If the debugger is paused, **Stop** clears the running game's line breakpoints
 and briefly resumes the stopped thread to avoid a
