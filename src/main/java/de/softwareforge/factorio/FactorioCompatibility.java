@@ -1,7 +1,6 @@
 package de.softwareforge.factorio;
 
-import com.intellij.ide.plugins.PluginManagerCore;
-import com.intellij.openapi.extensions.PluginDescriptor;
+import com.intellij.ide.plugins.PluginDetailsService;
 import com.intellij.openapi.extensions.PluginId;
 import com.intellij.openapi.project.Project;
 import com.intellij.util.text.VersionComparatorUtil;
@@ -22,13 +21,8 @@ final class FactorioCompatibility {
             version("com.redhat.devtools.lsp4ij"), FactorioCompatibility.class.getClassLoader());
     }
 
-    // Keep the platform's internal descriptor lookup in one place for FMTK and the version checks.
-    static @Nullable PluginDescriptor plugin(String id) {
-        return PluginManagerCore.getPlugin(PluginId.getId(id));
-    }
-
-    private static String version(String id) {
-        var plugin = plugin(id);
+    private static @Nullable String version(String id) {
+        var plugin = PluginDetailsService.getInstance().findDetails(PluginId.getId(id));
         return plugin == null ? null : plugin.getVersion();
     }
 

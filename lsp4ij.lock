@@ -1,5 +1,5 @@
 {
-  "version": "0.30.3",
-  "url": "https://github.com/redhat-developer/lsp4ij/releases/download/0.30.3/lsp4ij-0.30.3.zip",
-  "sha256": "751a26642c0ff74c5b1bb8f6a69d1aaaf54d011ef6482f46368e0ff6e78314ec"
+  "version": "0.31.0",
+  "url": "https://github.com/redhat-developer/lsp4ij/releases/download/0.31.0/lsp4ij-0.31.0.zip",
+  "sha256": "e400988e7453c04ad709fec90a1964c6e2f9ed6d508aff7f348af619aac35747"
 }

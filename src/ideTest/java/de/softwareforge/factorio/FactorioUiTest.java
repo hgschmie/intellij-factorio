@@ -114,12 +114,14 @@ public class FactorioUiTest extends HeavyPlatformTestCase {
         var run = (DAPRunConfiguration) type.getConfigurationFactories()[0].createTemplateConfiguration(getProject());
         run.setServerId(FactorioDebug.ID);
         run.setLaunchConfiguration("");
-        assertNull(run.getLaunchConfiguration());
+        var defaults = new FactorioDebug.Configuration(getProject(), new FactorioDebug.Factory(new FactorioDebug.Type()), "Default");
+        // LSP4IJ 0.31 resolves an empty launch through the adapter's registered defaults.
+        var original = run.getLaunchConfiguration();
+        if (original != null) assertEquals(defaults.getLaunchConfiguration(), original);
         var editor = new FactorioDebug.Editor(getProject());
         editor.resetEditorFrom(run);
-        assertNull(run.getLaunchConfiguration());
+        assertEquals(original, run.getLaunchConfiguration());
         editor.applyEditorTo(run);
-        var defaults = new FactorioDebug.Configuration(getProject(), new FactorioDebug.Factory(new FactorioDebug.Type()), "Default");
         assertEquals(defaults.getLaunchConfiguration(), run.getLaunchConfiguration());
     }
 

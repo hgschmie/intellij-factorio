@@ -83,7 +83,7 @@ diagnostics and preserves module/severity/text filters and navigation.
 See [Factorio Problems](docs/PROBLEMS.md) for reporting coverage.
 
 Source-root ownership coordination with EmmyLua2 remains enabled. Use EmmyLua2
-`0.30.0-228` and the official LSP4IJ `0.30.3` release.
+`0.30.0-228` and the official LSP4IJ `0.31.0` release for development.
 LuaLS is not supported.
 
 FDE uses [Factorio Modding Tool Kit (FMTK)](https://github.com/justarandomgeek/vscode-factoriomod-debug)
@@ -154,7 +154,7 @@ includes the customized analyzer for x86_64 and arm64 on macOS, Linux and Window
 [Installation guide](https://factorio-fde.software-forge.com/install.html).
 
 LSP4IJ 0.30.3 includes the workspace diagnostic pulls and cache notifications used
-by the Factorio Problems tab. Development builds use the release specified in `lsp4ij.lock`.
+by the Factorio Problems tab. Development builds use LSP4IJ 0.31.0 as pinned in `lsp4ij.lock`.
 
 Starting with **1.1.2-dev**, FDE checks for LSP4IJ 0.30.3 or later and the
 EmmyLua2 companion 0.30.0-228 or later with FDE's mod routing support. A newer

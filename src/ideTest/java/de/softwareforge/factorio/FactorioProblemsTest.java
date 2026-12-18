@@ -1,13 +1,18 @@
 package de.softwareforge.factorio;
 
+import com.intellij.analysis.problemsView.toolWindow.ProblemsView;
 import com.intellij.analysis.problemsView.toolWindow.ProblemsViewPanelProvider;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.wm.RegisterToolWindowTask;
+import com.intellij.openapi.wm.ToolWindowId;
+import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.ui.SearchTextField;
+import com.intellij.ui.content.ContentFactory;
 import com.intellij.ui.treeStructure.Tree;
 import com.intellij.util.FileContentUtilCore;
 import com.intellij.util.ui.UIUtil;
@@ -38,6 +43,37 @@ public class FactorioProblemsTest extends HeavyPlatformTestCase {
         while(nodes.hasMoreElements())if(((DefaultMutableTreeNode)nodes.nextElement()).getUserObject() instanceof FactorioProblemsModel.Problem p)result.add(p);
         return result;
     }
+    public void testProblemsContentOwnsOnlyItsPanelAndShowsTheTotal() throws Exception {
+        var windows = ToolWindowManager.getInstance(getProject());
+        var window = windows.registerToolWindow(RegisterToolWindowTask.notClosable(ToolWindowId.PROBLEMS_VIEW));
+        Disposer.register(getTestRootDisposable(), () -> windows.unregisterToolWindow(ToolWindowId.PROBLEMS_VIEW));
+        new ProblemsView().createToolWindowContent(getProject(), window);
+        var manager = window.getContentManager();
+        var content = Arrays.stream(manager.getContents())
+            .filter(tab -> tab.getComponent() instanceof FactorioProblemsPanel)
+            .findFirst().orElseThrow();
+        var panel = (FactorioProblemsPanel) content.getComponent();
+        var other = ContentFactory.getInstance().createContent(new JPanel(), "Other", false);
+        manager.addContent(other);
+        assertSame(FactorioIcons.FDE, content.getIcon());
+        assertEquals("Factorio", content.getDisplayName());
+
+        var module = new FactorioProblemsModel.Module(root.resolve("mod"), "mod");
+        var store = FactorioProblems.get(getProject());
+        store.configure(List.of(module));
+        var session = store.register(module);
+        store.update(session, module, file("mod/control.lua"), List.of(diagnostic("Warning", DiagnosticSeverity.Warning)),
+            new LSPDiagnosticFeature(), "EmmyLua");
+        panel.refresh();
+        assertEquals("Factorio (1)", content.getDisplayName());
+        store.remove(session);
+        panel.refresh();
+        assertEquals("Factorio", content.getDisplayName());
+        assertEquals("Other", other.getDisplayName());
+        assertTrue(manager.removeContent(content, true));
+        assertTrue(Disposer.isDisposed(panel));
+    }
+
     public void testRegisteredTabCombinesModulesAndFiltersAndNavigates() throws Exception {
         assertTrue(ProblemsViewPanelProvider.getEP().getExtensionList(getProject()).stream().anyMatch(p->p instanceof FactorioProblemsPanel.Provider));
         var a=new FactorioProblemsModel.Module(root.resolve("alpha"),"alpha");

@@ -1,5 +1,6 @@
 package de.softwareforge.factorio;
 
+import com.intellij.openapi.application.PluginPathManager;
 import com.intellij.openapi.project.Project;
 import java.nio.file.*;
 import java.util.*;
@@ -10,8 +11,9 @@ public final class Toolkit {
     public static Path cli(Project p) {
         String override = FactorioToolchain.forProject(p).cli;
         if (!override.isBlank()) return Path.of(override);
-        var plugin = Objects.requireNonNull(FactorioCompatibility.plugin("de.softwareforge.factorio"), "FDE is unavailable");
-        return plugin.getPluginPath().resolve("fmtk/fmtk-cli.js");
+        var bundled = PluginPathManager.getPluginDistPath(Toolkit.class, "fmtk/fmtk-cli.js");
+        if (bundled == null) throw new IllegalStateException("Cannot locate the bundled FMTK CLI");
+        return bundled;
     }
     public static List<String> command(Project p, String... args) {
         var result = new ArrayList<String>(); result.add(FactorioToolchain.forProject(p).node); result.add(cli(p).toString()); result.addAll(List.of(args)); return result;

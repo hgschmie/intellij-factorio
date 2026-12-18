@@ -241,6 +241,10 @@ public final class FactorioDebug {
         }
     }
     public static final class DescriptorFactory extends DebugAdapterDescriptorFactory {
+        @Override public List<LaunchConfiguration> getLaunchConfigurations() {
+            return List.of(new LaunchConfiguration(ID, "Factorio", DEFAULT_LAUNCH, DebugMode.LAUNCH));
+        }
+
         @Override public boolean canRun(String executorId) {
             // The generic DAP factory accepts every executor, including JVM profilers.
             // Factorio supports its native Lua recorder, Run and Debug only.
@@ -390,7 +394,13 @@ public final class FactorioDebug {
                         return;
                     }
                     shutdown.terminated(false);
-                    super.terminated(args);
+                    // Factorio is its own adapter. FDE already sent disconnect, and notifying
+                    // LSP4IJ while the process is alive would send a second request on 0.31.
+                    if (parent == null && handler != null) {
+                        handler.getProcess().onExit().thenRun(() -> super.terminated(args));
+                    } else {
+                        super.terminated(args);
+                    }
                 }
             };
             // The IDE's Stop action can destroy the process before DAPDebugProcess.stop.

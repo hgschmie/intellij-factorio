@@ -131,7 +131,7 @@ original paths and describe the old layout.
 
 ## LSP4IJ development dependency
 
-The workspace uses the official LSP4IJ 0.30.3 ZIP. Run
+The workspace uses the official LSP4IJ 0.31.0 ZIP. Run
 `bash scripts/build-lsp4ij.sh` from the Factorio plugin checkout to prepare the
 release in `dev/plugins/lsp4ij`. The script verifies the ZIP against `lsp4ij.lock`,
 checks the plugin ID and version, and keeps the archive in

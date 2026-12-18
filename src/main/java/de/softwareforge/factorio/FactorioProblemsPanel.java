@@ -10,9 +10,14 @@ import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.ComboBox;
 import com.intellij.openapi.vfs.LocalFileSystem;
+import com.intellij.openapi.wm.ToolWindowId;
+import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.ui.*;
 import com.intellij.ui.components.*;
 import com.intellij.ui.content.Content;
+import com.intellij.ui.content.ContentManager;
+import com.intellij.ui.content.ContentManagerEvent;
+import com.intellij.ui.content.ContentManagerListener;
 import com.intellij.ui.treeStructure.Tree;
 import com.intellij.util.ui.JBUI;
 import java.awt.*;
@@ -87,8 +92,19 @@ public final class FactorioProblemsPanel extends JPanel implements ProblemsViewT
     }
     @Override public String getName(int count) { return "Factorio"; }
     @Override public String getTabId() { return TAB_ID; }
-    @Override public void customizeTabContent(Content content) {
-        this.content=content; content.setIcon(FactorioIcons.FDE); content.setDisposer(this); refresh();
+
+    // The Problems view adds the provider's component to its content manager after create() returns.
+    void attachTo(ContentManager manager) {
+        manager.addContentManagerListener(new ContentManagerListener() {
+            @Override public void contentAdded(ContentManagerEvent event) {
+                if (event.getContent().getComponent() != FactorioProblemsPanel.this) return;
+                manager.removeContentManagerListener(this);
+                content = event.getContent();
+                content.setIcon(FactorioIcons.FDE);
+                content.setShouldDisposeContent(true);
+                refresh();
+            }
+        });
     }
     @Override public void selectionChangedTo(boolean selected) { this.selected=selected; if(selected && visible){FactorioServerManager.get(project).startServices();refresh();} }
     @Override public void visibilityChangedTo(boolean visible) { this.visible=visible; if(visible && selected){FactorioServerManager.get(project).startServices();refresh();} }
@@ -196,6 +212,12 @@ public final class FactorioProblemsPanel extends JPanel implements ProblemsViewT
     public static final class Provider implements ProblemsViewPanelProvider {
         private final Project project;
         public Provider(Project project) { this.project=project; }
-        @Override public ProblemsViewTab create() { return new FactorioProblemsPanel(project); }
+        @Override public ProblemsViewTab create() {
+            var panel = new FactorioProblemsPanel(project);
+            var window = ToolWindowManager.getInstance(project).getToolWindow(ToolWindowId.PROBLEMS_VIEW);
+            var manager = window == null ? null : window.getContentManagerIfCreated();
+            if (manager != null) panel.attachTo(manager);
+            return panel;
+        }
     }
 }
