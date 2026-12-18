@@ -50,10 +50,11 @@ public final class FactorioDebug {
             var selected = catalog.find(own.getInstallationId());
             if (selected != null) paths = catalog.resolve(selected);
         }
-        // Saved configurations with an explicit executable keep it until the user switches.
-        if (options.getCommand() != null && !options.getCommand().isBlank()) {
+        // LSP4IJ 0.31 marks the newer command getters internal. Keep explicit executable overrides.
+        String command = options.getCommand();
+        if (command != null && !command.isBlank()) {
             paths = new FactorioToolchain.Paths();
-            paths.factorio = options.getCommand();
+            paths.factorio = command;
         }
         return paths;
     }
@@ -118,7 +119,9 @@ public final class FactorioDebug {
             setWorkingDirectory(project.getBasePath());
             var detected=FactorioModules.get(project).mods();
             if(detected.size()==1){modModule=detected.getFirst().module();setWorkingDirectory(detected.getFirst().root().toString());}
-            setDebugMode(DebugMode.LAUNCH); setLaunchConfiguration(DEFAULT_LAUNCH);
+            setDebugMode(DebugMode.LAUNCH);
+            // IntelliJ creates templates even when the installed LSP4IJ predates the DAP parameter API.
+            if (FactorioCompatibility.debugProblem() == null) setDapParameters(DEFAULT_LAUNCH);
         }
         @Override public SettingsEditor<? extends RunConfiguration> getConfigurationEditor() { return new Editor(getProject()); }
         @Override public RunProfileState getState(com.intellij.execution.Executor executor, ExecutionEnvironment environment) {
@@ -135,7 +138,7 @@ public final class FactorioDebug {
             if (problem != null) throw new RuntimeConfigurationError(problem);
             if (!modModule.isBlank() && FactorioModules.get(getProject()).mods().stream().noneMatch(m->m.module().equals(modModule))) throw new RuntimeConfigurationError("Factorio module is missing or invalid: " + modModule);
             if (!Files.isExecutable(Path.of(launchPaths(getOptions(), getProject(), modModule).factorio))) throw new RuntimeConfigurationError("Select an executable Factorio installation");
-            try { new FactorioLaunch(getLaunchConfiguration()); }
+            try { new FactorioLaunch(getDapParameters()); }
             catch (JsonParseException e) { throw new RuntimeConfigurationError(INVALID_LAUNCH); }
         }
     }
@@ -184,6 +187,12 @@ public final class FactorioDebug {
         }
         @Override protected JComponent createEditor() { return panel; }
         @Override protected void resetEditorFrom(DAPRunConfiguration c) {
+            String problem = FactorioCompatibility.debugProblem();
+            if (problem != null) {
+                launchError.setText(problem);
+                launchError.setVisible(true);
+                return;
+            }
             trace.setSelected(c.getServerTrace()!=ServerTrace.off);
             if(c instanceof Configuration own) {
                 logToFile.setSelected(own.getOptions().getDapLogToFile());
@@ -200,13 +209,20 @@ public final class FactorioDebug {
             if (c instanceof Configuration own && catalog.find(own.getOptions().getInstallationId()) != null)
                 installation.setSelectedItem(catalog.find(own.getOptions().getInstallationId()));
             legacy = null;
-            if (c.getCommand() != null && !c.getCommand().isBlank()) {
-                legacy = FactorioInstallation.create(c.getCommand(), c.getCommand());
+            String command = c.getCommand();
+            if (command != null && !command.isBlank()) {
+                legacy = FactorioInstallation.create(command, command);
                 installation.addItem(legacy);
                 installation.setSelectedItem(legacy);
             }
             cwd.setText(c.getWorkingDirectory());
-            String source = c.getLaunchConfiguration();
+            // A generic DAP configuration can still have Attach selected while switching adapters.
+            // Read its Launch settings without changing the stored mode until Apply.
+            if (c.getDebugMode() == DebugMode.ATTACH) {
+                c = (DAPRunConfiguration) c.clone();
+                c.setDebugMode(DebugMode.LAUNCH);
+            }
+            String source = c.getDapParameters();
             // The generic LSP4IJ template starts empty. FDE's own template already has launch settings.
             if (!(c instanceof Configuration) && (source == null || source.isBlank())) source = DEFAULT_LAUNCH;
             try {
@@ -221,7 +237,7 @@ public final class FactorioDebug {
             extra.setText(launch == null ? "" : launch.additionalArguments());
         }
         @Override protected void applyEditorTo(DAPRunConfiguration c) throws ConfigurationException {
-            if (launch == null) throw new ConfigurationException(INVALID_LAUNCH);
+            if (launch == null) throw new ConfigurationException(launchError.getText());
             String updated = launch.withArguments(Map.of("--load-game", save.getText(),
                 "--mod-directory", mods.getText(), "--config", config.getText()), extra.getText());
             c.setServerTrace(trace.isSelected()?ServerTrace.verbose:ServerTrace.off);
@@ -237,7 +253,7 @@ public final class FactorioDebug {
             } else c.setCommand(selected == null ? "" : selected.factorio);
             c.setServerId(ID);
             c.setWorkingDirectory(cwd.getText().trim()); c.setDebugMode(DebugMode.LAUNCH);
-            c.setLaunchConfiguration(updated);
+            c.setDapParameters(updated);
         }
     }
     public static final class DescriptorFactory extends DebugAdapterDescriptorFactory {
@@ -417,7 +433,7 @@ public final class FactorioDebug {
         }
         @Override public Map<String,Object> getDapParameters() {
             var type = new com.google.gson.reflect.TypeToken<Map<String,Object>>(){}.getType();
-            Map<String,Object> parameters=PathsAndMods.JSON.fromJson(settings.getLaunchConfiguration(),type);
+            Map<String,Object> parameters=PathsAndMods.JSON.fromJson(settings.getDapParameters(),type);
             applyHome(parameters, installation);
             parameters.putIfAbsent("followSymlinks",true);
             // Also correct saved launch configurations from releases that forced this on.
@@ -442,8 +458,13 @@ public final class FactorioDebug {
                         restart.cancel();
                         return;
                     }
-                    var content=process.getSession().getRunContentDescriptor();
-                    if (com.intellij.openapi.util.Disposer.isDisposed(content)) { restart.cancel(); return; }
+                    // IntelliJ clears the environment's content when the tab is disposed.
+                    // A tab reused by another launch must not be taken back by this restart.
+                    var content = environment.getContentToReuse();
+                    if (content == null || content.getProcessHandler() != handler) {
+                        restart.cancel();
+                        return;
+                    }
                     Object data=restart.take();
                     if (data==null) return;
                     var next=restartEnvironment(environment,content,data);

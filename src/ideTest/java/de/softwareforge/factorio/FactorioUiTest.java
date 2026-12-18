@@ -3,10 +3,12 @@ package de.softwareforge.factorio;
 import com.google.gson.JsonParser;
 import com.intellij.execution.configurations.ConfigurationTypeUtil;
 import com.intellij.openapi.options.ConfigurationException;
+import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.ui.TextFieldWithBrowseButton;
 import com.intellij.openapi.util.IconLoader;
 import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.openapi.actionSystem.ActionManager;
+import com.redhat.devtools.lsp4ij.dap.DebugMode;
 import com.redhat.devtools.lsp4ij.dap.configurations.DAPRunConfiguration;
 import javax.swing.*;
 import java.awt.*;
@@ -18,6 +20,23 @@ import java.util.List;
 
 /** Real platform controls; persistent settings must change only when Apply is called. */
 public class FactorioUiTest extends HeavyPlatformTestCase {
+    public void testModChoiceUsesTheDisplayedModulesAndHonorsCancel() {
+        var first = new ModDiscovery.Mod("first", Path.of("a"), "sample", "1.0.0", "2.0");
+        var second = new ModDiscovery.Mod("second", Path.of("b"), "sample", "1.0.0", "2.0");
+        var mods = new ArrayList<>(List.of(first, second));
+        var dialog = new Toolkit.ModDialog(getProject(), mods);
+        var choices = (JComboBox<?>) dialog.getPreferredFocusedComponent();
+        assertSame(first, choices.getSelectedItem());
+        choices.setSelectedIndex(1);
+        mods.removeFirst();
+        dialog.close(DialogWrapper.OK_EXIT_CODE);
+        assertSame(second, dialog.selection());
+
+        var cancelled = new Toolkit.ModDialog(getProject(), List.of(first, second));
+        cancelled.close(DialogWrapper.CANCEL_EXIT_CODE);
+        assertNull(cancelled.selection());
+    }
+
     public void testCompactSettingsBrowseControlsAndStagedValues() throws Exception {
         var settings=FactorioSettings.get(getProject());settings.serviceMode="DISABLED";
         String oldNode=FactorioToolchain.forProject(getProject()).node;
@@ -72,13 +91,13 @@ public class FactorioUiTest extends HeavyPlatformTestCase {
         FactorioSettings.get(getProject()).serviceMode="DISABLED";
         var type=new FactorioDebug.Type();
         var configuration=new FactorioDebug.Configuration(getProject(),new FactorioDebug.Factory(type),"UI test");
-        configuration.setLaunchConfiguration("{\"request\":\"launch\",\"factorioArgs\":[\"--load-game\",\"/save with spaces.zip\",\"--mod-directory\",\"/mods\",\"--config\",\"/config.ini\",\"--disable-audio\"]}");
+        configuration.setDapParameters("{\"request\":\"launch\",\"factorioArgs\":[\"--load-game\",\"/save with spaces.zip\",\"--mod-directory\",\"/mods\",\"--config\",\"/config.ini\",\"--disable-audio\"]}");
         var editor=new FactorioDebug.Editor(getProject());editor.resetEditorFrom(configuration);
         var component=editor.createEditor();assertEquals(5,children(component,TextFieldWithBrowseButton.class).size());
         assertEquals("/save with spaces.zip",field(component,"Save ZIP:").getText());
         editor.applyEditorTo(configuration);
-        assertTrue(configuration.getLaunchConfiguration().contains("/save with spaces.zip"));
-        assertTrue(configuration.getLaunchConfiguration().contains("--disable-audio"));
+        assertTrue(configuration.getDapParameters().contains("/save with spaces.zip"));
+        assertTrue(configuration.getDapParameters().contains("--disable-audio"));
         var trace=children(component,JCheckBox.class).stream().filter(c -> c.getText().equals("Enable DAP logging")).findFirst().orElseThrow();
         var saveLog=children(component,JCheckBox.class).stream().filter(c -> c.getText().equals("Save DAP log to file")).findFirst().orElseThrow();
         var directory=field(component,"Output folder:");
@@ -113,16 +132,40 @@ public class FactorioUiTest extends HeavyPlatformTestCase {
         var type = ConfigurationTypeUtil.findConfigurationType("DAPConfiguration");
         var run = (DAPRunConfiguration) type.getConfigurationFactories()[0].createTemplateConfiguration(getProject());
         run.setServerId(FactorioDebug.ID);
-        run.setLaunchConfiguration("");
+        run.setDapParameters("");
         var defaults = new FactorioDebug.Configuration(getProject(), new FactorioDebug.Factory(new FactorioDebug.Type()), "Default");
         // LSP4IJ 0.31 resolves an empty launch through the adapter's registered defaults.
-        var original = run.getLaunchConfiguration();
-        if (original != null) assertEquals(defaults.getLaunchConfiguration(), original);
+        var original = run.getDapParameters();
+        assertEquals(defaults.getDapParameters(), original);
         var editor = new FactorioDebug.Editor(getProject());
         editor.resetEditorFrom(run);
-        assertEquals(original, run.getLaunchConfiguration());
+        assertEquals(original, run.getDapParameters());
         editor.applyEditorTo(run);
-        assertEquals(defaults.getLaunchConfiguration(), run.getLaunchConfiguration());
+        assertEquals(defaults.getDapParameters(), run.getDapParameters());
+    }
+
+    public void testGenericDapEditorKeepsLaunchAndAttachParametersSeparate() throws Exception {
+        FactorioSettings.get(getProject()).serviceMode = "DISABLED";
+        var type = ConfigurationTypeUtil.findConfigurationType("DAPConfiguration");
+        var run = (DAPRunConfiguration) type.getConfigurationFactories()[0].createTemplateConfiguration(getProject());
+        run.setServerId(FactorioDebug.ID);
+        String launch = "{\"request\":\"launch\",\"factorioArgs\":[\"--load-game\",\"my save.zip\"]}";
+        String attach = "{\"request\":\"attach\",\"port\":1234}";
+        run.setDebugMode(DebugMode.LAUNCH);
+        run.setDapParameters(launch);
+        run.setDebugMode(DebugMode.ATTACH);
+        run.setDapParameters(attach);
+
+        var editor = new FactorioDebug.Editor(getProject());
+        editor.resetEditorFrom(run);
+        assertEquals("my save.zip", field(editor.createEditor(), "Save ZIP:").getText());
+        assertEquals(DebugMode.ATTACH, run.getDebugMode());
+        assertEquals(attach, run.getDapParameters());
+        editor.applyEditorTo(run);
+        assertEquals(DebugMode.LAUNCH, run.getDebugMode());
+        assertEquals(launch, run.getDapParameters());
+        run.setDebugMode(DebugMode.ATTACH);
+        assertEquals(attach, run.getDapParameters());
     }
 
     public void testRunEditorPreservesSharedLaunchOptions() throws Exception {
@@ -132,35 +175,35 @@ public class FactorioUiTest extends HeavyPlatformTestCase {
             {"request":"launch", "followSymlinks":false, "custom":{"value":[1,null,true]},
              "factorioArgs":["--disable-audio","--config=old.ini","--load-game","a save.zip","--verbose"]}
             """;
-        run.setLaunchConfiguration(launch);
+        run.setDapParameters(launch);
         var editor = new FactorioDebug.Editor(getProject());
         editor.resetEditorFrom(run);
         var panel = editor.createEditor();
         children(panel, JCheckBox.class).stream().filter(c -> "Enable DAP logging".equals(c.getText()))
             .findFirst().orElseThrow().doClick();
         editor.applyEditorTo(run);
-        assertEquals(launch, run.getLaunchConfiguration());
+        assertEquals(launch, run.getDapParameters());
 
         assertEquals("old.ini", field(panel, "Config file:").getText());
         field(panel, "Config file:").setText("  test profile/config.ini  ");
         editor.applyEditorTo(run);
         assertEquals(JsonParser.parseString(launch.replace("old.ini", "test profile/config.ini")),
-            JsonParser.parseString(run.getLaunchConfiguration()));
+            JsonParser.parseString(run.getDapParameters()));
         field(panel, "Config file:").setText("");
         editor.applyEditorTo(run);
         assertEquals(JsonParser.parseString(launch.replace("\"--config=old.ini\",", "")),
-            JsonParser.parseString(run.getLaunchConfiguration()));
+            JsonParser.parseString(run.getDapParameters()));
     }
 
     public void testRunEditorRejectsInvalidLaunchBeforeApplyingOtherChanges() throws Exception {
         FactorioSettings.get(getProject()).serviceMode = "DISABLED";
         var run = new FactorioDebug.Configuration(getProject(), new FactorioDebug.Factory(new FactorioDebug.Type()), "Invalid");
         var editor = new FactorioDebug.Editor(getProject());
-        String valid = run.getLaunchConfiguration();
+        String valid = run.getDapParameters();
         String cwd = run.getWorkingDirectory();
         for (String invalid : List.of("{\"factorioArgs\":[\"--verbose\"", "{\"factorioArgs\":{}}",
                 "{\"factorioArgs\":[null]}", "{\"factorioArgs\":[123]}", "{unquoted:true}")) {
-            run.setLaunchConfiguration(invalid);
+            run.setDapParameters(invalid);
             editor.resetEditorFrom(run);
             field(editor.createEditor(), "Working directory:").setText("/edited");
             try {
@@ -169,13 +212,13 @@ public class FactorioUiTest extends HeavyPlatformTestCase {
             } catch (ConfigurationException expected) {
                 assertTrue(expected.getMessage().contains("Factorio"));
             }
-            assertEquals(invalid, run.getLaunchConfiguration());
+            assertEquals(invalid, run.getDapParameters());
             assertEquals(cwd, run.getWorkingDirectory());
         }
-        run.setLaunchConfiguration(valid);
+        run.setDapParameters(valid);
         editor.resetEditorFrom(run);
         editor.applyTo(run);
-        assertEquals(valid, run.getLaunchConfiguration());
+        assertEquals(valid, run.getDapParameters());
     }
 
     public void testModBadgesFitProjectTreeIcons() throws Exception {

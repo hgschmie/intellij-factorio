@@ -2,6 +2,9 @@ package de.softwareforge.factorio;
 
 import com.intellij.openapi.application.PluginPathManager;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.ui.ComboBox;
+import com.intellij.openapi.ui.DialogWrapper;
+import javax.swing.JComponent;
 import java.nio.file.*;
 import java.util.*;
 
@@ -27,10 +30,34 @@ public final class Toolkit {
         if(module!=null){var matches=registry.mods().stream().filter(m->m.module().equals(module.getName())).toList();if(matches.size()==1)return matches.getFirst();}
         var editor=com.intellij.openapi.fileEditor.FileEditorManager.getInstance(p).getSelectedFiles();
         if(editor.length==1){var mod=registry.containing(Path.of(editor[0].getPath()));if(mod!=null)return mod;}
-        if(registry.mods().size()==1)return registry.mods().getFirst();
-        if(registry.mods().isEmpty())throw new IllegalStateException("No valid Factorio mod module. Import a mod folder containing info.json.");
-        String[] choices=registry.mods().stream().map(Object::toString).toArray(String[]::new);
-        int index=com.intellij.openapi.ui.Messages.showChooseDialog(p,"Choose the mod for this action","Factorio Mod",null,choices,choices[0]);
-        return index<0?null:registry.mods().get(index);
+        var mods = registry.mods();
+        if (mods.size() == 1) return mods.getFirst();
+        if (mods.isEmpty()) throw new IllegalStateException("No valid Factorio mod module. Import a mod folder containing info.json.");
+        var dialog = new ModDialog(p, mods);
+        dialog.show();
+        return dialog.selection();
+    }
+
+    static final class ModDialog extends DialogWrapper {
+        private final ComboBox<ModDiscovery.Mod> choices;
+
+        ModDialog(Project project, List<ModDiscovery.Mod> mods) {
+            super(project);
+            choices = new ComboBox<>(mods.toArray(ModDiscovery.Mod[]::new));
+            setTitle("Factorio Mod");
+            init();
+        }
+
+        @Override protected JComponent createCenterPanel() {
+            var form = new FactorioForms.Form();
+            form.row("Choose the mod for this action", choices);
+            return form;
+        }
+
+        @Override public JComponent getPreferredFocusedComponent() { return choices; }
+
+        ModDiscovery.Mod selection() {
+            return isOK() ? (ModDiscovery.Mod) choices.getSelectedItem() : null;
+        }
     }
 }

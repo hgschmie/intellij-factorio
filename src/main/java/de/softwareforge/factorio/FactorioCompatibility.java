@@ -10,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
 /** Checks installed companions before FDE claims Lua files or launches a debugger. */
 final class FactorioCompatibility {
     private static final String EMMY_MIN = "0.30.0-228";
-    private static final String LSP_MIN = "0.30.3";
+    private static final String LSP_MIN = "0.31.0";
     private static final String RESTART = " Open Settings → Plugins and restart the IDE after updating.";
 
     private FactorioCompatibility() {}

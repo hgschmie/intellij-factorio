@@ -103,7 +103,7 @@ public class FactorioStopTest extends HeavyPlatformTestCase {
             executor = com.intellij.profiler.DefaultProfilerExecutorGroup.Companion.getInstance().childExecutors().stream()
                     .filter(e -> e.getId().equals(FactorioProfiling.EXECUTOR_ID)).findFirst().orElseThrow();
         } else if (mode.equals("run")) executor = com.intellij.execution.executors.DefaultRunExecutor.getRunExecutorInstance();
-        String launchConfiguration = config.getLaunchConfiguration();
+        String launchConfiguration = config.getDapParameters();
         var env = ExecutionEnvironmentBuilder.create(executor, settings).build();
         FactorioDebugProcessHandler handler = null;
         FactorioDapLog sessionLog = null;
@@ -179,7 +179,7 @@ public class FactorioStopTest extends HeavyPlatformTestCase {
                 if (request.get("command").getAsString().equals("stopProfile"))
                     assertTrue(request.getAsJsonObject("arguments").entrySet().isEmpty());
             }
-            assertEquals(launchConfiguration, config.getLaunchConfiguration());
+            assertEquals(launchConfiguration, config.getDapParameters());
             if (mode.equals("profile-auto")) {
                 assertEquals(1L, commands.stream().filter("startProfile"::equals).count());
                 assertTrue(commands.indexOf("configurationDone") < commands.indexOf("startProfile"));

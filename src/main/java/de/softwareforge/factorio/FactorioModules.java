@@ -9,7 +9,6 @@ import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.*;
-import com.intellij.ProjectTopics;
 import com.intellij.openapi.vfs.*;
 import com.intellij.openapi.vfs.newvfs.BulkFileListener;
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent;
@@ -55,7 +54,9 @@ public final class FactorioModules implements Disposable {
     public void start() {
         if(started)return; started=true;
         var bus=project.getMessageBus().connect(this);
-        bus.subscribe(ProjectTopics.PROJECT_ROOTS,new ModuleRootListener(){ @Override public void rootsChanged(ModuleRootEvent event){ schedule(); } });
+        bus.subscribe(ModuleRootListener.TOPIC, new ModuleRootListener() {
+            @Override public void rootsChanged(ModuleRootEvent event) { schedule(); }
+        });
         bus.subscribe(VirtualFileManager.VFS_CHANGES, new BulkFileListener() {
             @Override public void before(List<? extends VFileEvent> events) {
                 FactorioFileTypes.beforePathsChange(project, events);
@@ -72,7 +73,7 @@ public final class FactorioModules implements Disposable {
     }
     public void schedule() { if(!project.isDisposed()){ alarm.cancelAllRequests(); alarm.addRequest(this::reconcile,500); } }
     public void refresh() {
-        var candidates=ReadAction.compute(()->{
+        var candidates = ReadAction.computeBlocking(() -> {
             var roots=new ArrayList<ModDiscovery.Candidate>();
             for(Module m:ModuleManager.getInstance(project).getModules()) for(var root:ModuleRootManager.getInstance(m).getContentRoots()) roots.add(new ModDiscovery.Candidate(m.getName(),Path.of(root.getPath())));
             return roots;

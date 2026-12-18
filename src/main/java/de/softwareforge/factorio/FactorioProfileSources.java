@@ -39,7 +39,7 @@ public final class FactorioProfileSources {
         dependencies.addAll(PathsAndMods.lines(FactorioSettings.get(project).dependencies));
         // Module overrides read IntelliJ's project model. Resolve dependency files
         // afterwards so disk/archive reads do not hold the application read lock.
-        ReadAction.run(() -> {
+        ReadAction.runBlocking(() -> {
             if (!project.isDisposed()) for (var mod : registry.mods())
                 dependencies.addAll(PathsAndMods.lines(registry.dependencies(mod)));
         });
@@ -92,7 +92,7 @@ public final class FactorioProfileSources {
     private static Map<Integer, String> functionNames(Project project, String source, Path gameData, Runnable checkCancelled) {
         var file = resolve(project, source, gameData);
         if (file == null) return Map.of();
-        return ReadAction.compute(() -> {
+        return ReadAction.computeBlocking(() -> {
             if (project.isDisposed() || !file.isValid()) return Map.of();
             var psi = PsiManager.getInstance(project).findFile(file);
             if (!(psi instanceof LuaPsiFile)) return Map.of();
@@ -134,7 +134,7 @@ public final class FactorioProfileSources {
         if (file == null || frame.line() < 0) return new NavigatablePsiElement[0];
         // The common profiler calls calcNavigatables on a background worker
         // without a read action. Keep PSI lookup protected at this boundary.
-        return ReadAction.compute(() -> {
+        return ReadAction.computeBlocking(() -> {
             if (project.isDisposed() || !file.isValid()) return new NavigatablePsiElement[0];
             var psi = PsiManager.getInstance(project).findFile(file);
             if (psi == null) return new NavigatablePsiElement[0];
@@ -143,7 +143,7 @@ public final class FactorioProfileSources {
                 @Override public String getName() { return displayName; }
                 @Override public int getTextOffset() {
                     // This callback can run after the lookup's read action ends.
-                    return ReadAction.compute(() -> {
+                    return ReadAction.computeBlocking(() -> {
                         if (project.isDisposed() || !psi.isValid()) return 0;
                         var document = PsiDocumentManager.getInstance(project).getDocument(psi);
                         return document == null || document.getLineCount() == 0 ? 0

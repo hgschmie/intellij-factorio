@@ -17,7 +17,7 @@ final class FactorioForms {
         var text=new JBTextField(36);
         text.getEmptyText().setText(placeholder);
         var field=new TextFieldWithBrowseButton(text);
-        var descriptor=directory ? FileChooserDescriptorFactory.createSingleFolderDescriptor() : FileChooserDescriptorFactory.createSingleFileDescriptor();
+        var descriptor = directory ? FileChooserDescriptorFactory.singleDir() : FileChooserDescriptorFactory.singleFileOrDir();
         descriptor.setTitle(title);
         field.addBrowseFolderListener(project,descriptor);
         field.getTextField().getAccessibleContext().setAccessibleName(title);

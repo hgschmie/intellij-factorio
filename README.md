@@ -147,24 +147,24 @@ See [development layout](docs/DEVELOPMENT_LAYOUT.md) for all paths.
 
 ## Install and configure
 
-Install official LSP4IJ 0.30.3. In **Settings → Plugins → Install Plugin from Disk**,
+For the published FDE 1.1.1 release, install official LSP4IJ 0.30.3.
+In **Settings → Plugins → Install Plugin from Disk**,
 install [EmmyLua2 0.30.0-228 and FDE 1.1.1](https://github.com/hgschmie/intellij-factorio/releases/tag/v1.1.1),
 then restart IntelliJ. If you have the 1.0.2 plugin pair, update only FDE. The EmmyLua2 ZIP
 includes the customized analyzer for x86_64 and arm64 on macOS, Linux and Windows.
 [Installation guide](https://factorio-fde.software-forge.com/install.html).
 
-LSP4IJ 0.30.3 includes the workspace diagnostic pulls and cache notifications used
-by the Factorio Problems tab. Development builds use LSP4IJ 0.31.0 as pinned in `lsp4ij.lock`.
-
-Starting with **1.1.2-dev**, FDE checks for LSP4IJ 0.30.3 or later and the
+**FDE 1.1.2-dev requires LSP4IJ 0.31.0 or later** for language services and
+debugging. Update LSP4IJ in **Settings → Plugins** before installing this build.
+The debugger uses the DAP parameter API introduced in 0.31.0.
+For language services, FDE also checks for the
 EmmyLua2 companion 0.30.0-228 or later with FDE's mod routing support. A newer
 EmmyLua2 version can still lack those hooks. If a mod project reports an
 incompatible plugin, install the companion from the FDE release and update
 LSP4IJ in **Settings → Plugins** as indicated, then restart the IDE.
 **Tools → Factorio → Check Factorio Toolchain** repeats the check. Until the
 plugins are compatible, FDE leaves Lua files to the default server and skips
-Factorio language services. Debugging requires LSP4IJ 0.30.3 or later and
-remains available if only EmmyLua2 needs updating.
+Factorio language services. Debugging remains available if only EmmyLua2 needs updating.
 
 For standalone Lua programs that load `emmy_core`, LSP4IJ includes the
 **EmmyLua Debug Adapter (Lua)** template. Under **Settings → Build, Execution,

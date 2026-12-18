@@ -65,7 +65,7 @@ public class FactorioReplTest extends HeavyPlatformTestCase {
         var config=(FactorioDebug.Configuration)settings.getConfiguration();
         config.setCommand(executable.toString());config.setWorkingDirectory(dir.toString());config.setServerTrace(trace);
         // An existing pre-0.6 configuration must receive the fix, too.
-        config.setLaunchConfiguration("{\"request\":\"launch\",\"factorioArgs\":[],\"hookDebugConsole\":true}");
+        config.setDapParameters("{\"request\":\"launch\",\"factorioArgs\":[],\"hookDebugConsole\":true}");
         config.getOptions().setDapLogToFile(file);config.getOptions().setDapLogDirectory(dir.resolve("logs").toString());
         var env=ExecutionEnvironmentBuilder.create(DefaultDebugExecutor.getDebugExecutorInstance(),settings).build();
         FactorioDebugProcessHandler handler=null;

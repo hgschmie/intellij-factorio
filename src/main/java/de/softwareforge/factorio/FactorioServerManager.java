@@ -290,7 +290,7 @@ public final class FactorioServerManager implements Disposable {
                 var psi = PsiManager.getInstance(project).findFile(file);
                 if (psi != null) {
                     if (LSPFileSupport.hasSupport(psi)) LSPFileSupport.getSupport(psi).dispose();
-                    DaemonCodeAnalyzer.getInstance(project).restart(psi);
+                    DaemonCodeAnalyzer.getInstance(project).restart(psi, "Factorio language services changed");
                 }
             }
         });
@@ -302,7 +302,7 @@ public final class FactorioServerManager implements Disposable {
     private record Buffer(String uri, Path path, String text, long stamp, String language) {}
     private void syncDependencies() {
         if (disposed || project.isDisposed()) return;
-        var buffers = ReadAction.compute(() -> {
+        var buffers = ReadAction.computeBlocking(() -> {
             var result = new ArrayList<Buffer>();
             var documents = FileDocumentManager.getInstance();
             for (var document : documents.getUnsavedDocuments()) {
@@ -434,9 +434,6 @@ public final class FactorioServerManager implements Disposable {
         @Override public boolean isEnabled(VirtualFile file) { return definition.active && owns(definition.scope,filePath(file),definition.lua) && accepts(file,definition.lua); }
         @Override public boolean keepServerAlive() { return projectDiagnosticsRequested && definition.isEnabled(project); }
         @Override public void initializeParams(InitializeParams params) {
-            Path root = definition.lua ? definition.scope.root() : definition.scope.workspace();
-            params.setRootUri(root.toUri().toString());
-            params.setRootPath(root.toString());
             // Native module files supply preferences; this client supplies only Factorio integration.
             params.getCapabilities().getWorkspace().setConfiguration(definition.lua);
             // IntelliJ runs Backgroundable progress synchronously in unit-test mode;

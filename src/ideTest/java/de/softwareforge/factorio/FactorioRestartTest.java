@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.intellij.execution.RunManager;
 import com.intellij.execution.executors.DefaultDebugExecutor;
+import com.intellij.execution.runners.ExecutionEnvironment;
 import com.intellij.execution.runners.ExecutionEnvironmentBuilder;
 import com.intellij.execution.ProgramRunnerUtil;
 import com.intellij.openapi.application.WriteAction;
@@ -35,9 +36,8 @@ public class FactorioRestartTest extends HeavyPlatformTestCase {
             else System.setProperty("intellij.progress.task.ignoreHeadless",backgroundTasks);
         }
     }
-    public void testRestartReinitializesBreakpointsAndStopCancelsPendingRestart() throws Exception {
+    private ExecutionEnvironment prepareLaunch(Path dir) throws Exception {
         FactorioSettings.get(getProject()).serviceMode="ENABLED";
-        Path dir=Files.createTempDirectory(Files.createDirectories(Path.of(System.getProperty("factorio.test.work"))),"restart-");
         Path fixture=Path.of(System.getProperty("factorio.test.workspace"),"intellij-factorio/src/ideTest/fixtures/restarting-dap.py");
         Path executable=dir.resolve("adapter");
         Files.writeString(executable,"#!/usr/bin/python3\nimport runpy\nrunpy.run_path("+PathsAndMods.JSON.toJson(fixture.toString())+
@@ -51,8 +51,35 @@ public class FactorioRestartTest extends HeavyPlatformTestCase {
         var settings=RunManager.getInstance(getProject()).createConfiguration("Restart test",new FactorioDebug.Type().getConfigurationFactories()[0]);
         var config=(FactorioDebug.Configuration)settings.getConfiguration();
         config.setCommand(executable.toString());config.setWorkingDirectory(dir.toString());
-        String saved=config.getLaunchConfiguration();
-        var env=ExecutionEnvironmentBuilder.create(DefaultDebugExecutor.getDebugExecutorInstance(),settings).build();
+        return ExecutionEnvironmentBuilder.create(DefaultDebugExecutor.getDebugExecutorInstance(),settings).build();
+    }
+
+    public void testClosingTabCancelsPendingRestart() throws Exception {
+        Path dir = Files.createTempDirectory(Files.createDirectories(Path.of(System.getProperty("factorio.test.work"))), "restart-");
+        var env = prepareLaunch(dir);
+        try {
+            ProgramRunnerUtil.executeConfiguration(env, false, false);
+            waitUntil(() -> hasRequest(dir, 1, "configurationDone"));
+            Files.writeString(dir.resolve("hold-exit"), "");
+            trigger(dir, 1, "{\"restart\":true}");
+            waitUntil(() -> hasRequest(dir, 1, "disconnect"));
+            var content = env.getContentToReuse();
+            assertNotNull(content);
+            com.intellij.openapi.util.Disposer.dispose(content);
+            assertNull(env.getContentToReuse());
+            Files.writeString(dir.resolve("release-exit"), "");
+            assertRestartCancelled(dir, 1);
+        } finally {
+            Files.writeString(dir.resolve("release-exit"), "");
+            for (var session : XDebuggerManager.getInstance(getProject()).getDebugSessions()) session.stop();
+        }
+    }
+
+    public void testRestartReinitializesBreakpointsAndStopCancelsPendingRestart() throws Exception {
+        Path dir=Files.createTempDirectory(Files.createDirectories(Path.of(System.getProperty("factorio.test.work"))),"restart-");
+        var env = prepareLaunch(dir);
+        var config = (FactorioDebug.Configuration) env.getRunProfile();
+        String saved=config.getDapParameters();
         try {
             ProgramRunnerUtil.executeConfiguration(env,false,false);
             waitUntil(() -> hasRequest(dir,1,"configurationDone"));
@@ -63,7 +90,7 @@ public class FactorioRestartTest extends HeavyPlatformTestCase {
             assertTrue(hasRequest(dir,2,"initialize"));
             assertEquals(1,request(dir,2,"setBreakpoints").getAsJsonObject("arguments").getAsJsonArray("breakpoints").size());
             assertTrue(request(dir,1,"disconnect").getAsJsonObject("arguments").get("restart").getAsBoolean());
-            assertEquals(saved,config.getLaunchConfiguration());
+            assertEquals(saved,config.getDapParameters());
             // Factorio can exit immediately after the event, without a disconnect response.
             Files.writeString(dir.resolve("exit-immediately-2"),"");
             trigger(dir,2,"{\"restart\":true}");
@@ -89,16 +116,21 @@ public class FactorioRestartTest extends HeavyPlatformTestCase {
             var session=XDebuggerManager.getInstance(getProject()).getDebugSessions()[0];
             session.stop();
             Files.writeString(dir.resolve("release-exit"),"");
-            waitUntil(() -> XDebuggerManager.getInstance(getProject()).getDebugSessions().length==0);
-            // Drain callbacks queued by process termination and restart dispatch.
-            PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
-            assertEquals("4",Files.readString(dir.resolve("starts")));
+            assertRestartCancelled(dir, 4);
         } finally {
             Files.writeString(dir.resolve("release-exit"),"");
             for(var session:XDebuggerManager.getInstance(getProject()).getDebugSessions()) session.stop();
             waitUntil(() -> XDebuggerManager.getInstance(getProject()).getDebugSessions().length==0);
         }
     }
+
+    private void assertRestartCancelled(Path dir, int expectedStarts) throws Exception {
+        waitUntil(() -> XDebuggerManager.getInstance(getProject()).getDebugSessions().length == 0);
+        // The session can disappear before the process-exit callback queues the next launch.
+        PlatformTestUtil.waitForAlarm(500);
+        assertEquals(Integer.toString(expectedStarts), Files.readString(dir.resolve("starts")));
+    }
+
     private static void trigger(Path dir,int cycle,String body) throws Exception {
         Path temp=dir.resolve("trigger.tmp");Files.writeString(temp,body);
         Files.move(temp,dir.resolve("terminate-"+cycle+".json"),StandardCopyOption.ATOMIC_MOVE);
