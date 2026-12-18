@@ -1,3 +1,9 @@
+# FDE 1.1.2
+
+On Apple silicon, the release ZIP passed 120 unit tests on IntelliJ IDEA 2026.2. It passed 108 headless integration tests on each of IDEA 2026.2 and 2026.3.1. The live desktop game test and two native profiler window tests were excluded. The packaged shutdown code also stopped headless Factorio 2.1.28 at a breakpoint on Linux ARM64. The game exited with code 0 in 95 ms.
+
+All 221 classes and bundled FMTK files match the reviewed 1.1.2-dev ZIP. JetBrains Plugin Verifier found both IDEs compatible with official LSP4IJ 0.31.0 and EmmyLua2 0.30.0-228. LSP4IJ 0.31.0 is now the minimum. The companion ZIP is identical to 1.1.1. See `build/logs/release-1.1.2/` and the [release notes and downloads](releases/1.1.2.md).
+
 # FDE 1.1.1
 
 On Apple silicon, the release ZIP passed 96 unit tests with IntelliJ IDEA 2026.2. The opt-in desktop game test was skipped. All 85 integration tests passed on both IDEA 2026.2 and 2026.3.1. JetBrains Plugin Verifier reported compatibility on both IDEs with unchanged API findings. All 198 compiled classes and the bundled FMTK files match the final development ZIP. EmmyLua2 0.30.0-228 is unchanged from 1.0.2. See `build/logs/release-1.1.1/` and the [release notes and downloads](releases/1.1.1.md).

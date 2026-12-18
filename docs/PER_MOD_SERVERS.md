@@ -1,4 +1,4 @@
-# Setup and recovery (1.1.2-dev)
+# Setup and recovery (1.1.2)
 
 FDE reserves discovered mod roots during setup. When a refresh fails, FDE keeps
 the working server if the mod identity, installation, tools, dependencies and

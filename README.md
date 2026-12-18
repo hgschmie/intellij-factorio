@@ -1,8 +1,8 @@
 # Factorio Development Environment (FDE)
 
 Factorio mod development for IntelliJ IDEA, implemented in Java under
-`de.softwareforge.factorio`. Release 1.1.1 supports IntelliJ IDEA 2026.2 and
-2026.3 on macOS with Apple silicon. [Release notes and downloads](https://github.com/hgschmie/intellij-factorio/releases/tag/v1.1.1).
+`de.softwareforge.factorio`. Release 1.1.2 supports IntelliJ IDEA 2026.2 and
+2026.3 on macOS with Apple silicon. [Release notes and downloads](https://github.com/hgschmie/intellij-factorio/releases/tag/v1.1.2).
 
 The bundled Factorio Modding Tool Kit (FMTK) describes the geometry and colors the
 game returns and the coordinate and color forms it accepts. It also distinguishes
@@ -147,24 +147,22 @@ See [development layout](docs/DEVELOPMENT_LAYOUT.md) for all paths.
 
 ## Install and configure
 
-For the published FDE 1.1.1 release, install official LSP4IJ 0.30.3.
-In **Settings → Plugins → Install Plugin from Disk**,
-install [EmmyLua2 0.30.0-228 and FDE 1.1.1](https://github.com/hgschmie/intellij-factorio/releases/tag/v1.1.1),
-then restart IntelliJ. If you have the 1.0.2 plugin pair, update only FDE. The EmmyLua2 ZIP
-includes the customized analyzer for x86_64 and arm64 on macOS, Linux and Windows.
-[Installation guide](https://factorio-fde.software-forge.com/install.html).
+**FDE 1.1.2 requires LSP4IJ 0.31.0 or later.** In **Settings → Plugins**, install
+or update the official Red Hat LSP4IJ plugin. Then choose **Install Plugin from Disk**
+and install [EmmyLua2 0.30.0-228 and FDE 1.1.2](https://github.com/hgschmie/intellij-factorio/releases/tag/v1.1.2).
+Restart IntelliJ. If you already use the companion from FDE 1.0.2 or 1.1.1, keep it
+and install only the new FDE ZIP after updating LSP4IJ.
 
-**FDE 1.1.2-dev requires LSP4IJ 0.31.0 or later** for language services and
-debugging. Update LSP4IJ in **Settings → Plugins** before installing this build.
-The debugger uses the DAP parameter API introduced in 0.31.0.
-For language services, FDE also checks for the
-EmmyLua2 companion 0.30.0-228 or later with FDE's mod routing support. A newer
-EmmyLua2 version can still lack those hooks. If a mod project reports an
-incompatible plugin, install the companion from the FDE release and update
-LSP4IJ in **Settings → Plugins** as indicated, then restart the IDE.
-**Tools → Factorio → Check Factorio Toolchain** repeats the check. Until the
-plugins are compatible, FDE leaves Lua files to the default server and skips
-Factorio language services. Debugging remains available if only EmmyLua2 needs updating.
+The EmmyLua2 ZIP includes the customized analyzer for x86_64 and arm64 on macOS,
+Linux and Windows. See the [installation guide](https://factorio-fde.software-forge.com/install.html).
+
+**Tools → Factorio → Check Factorio Toolchain** checks the installed plugin
+versions and the mod routing support in EmmyLua2. FDE needs the companion
+0.30.0-228 or later with those hooks. A newer build from another source may
+lack them. If the check fails, install the companion from the FDE release and
+update LSP4IJ as indicated, then restart the IDE. Until the plugins are compatible,
+FDE leaves Lua files to the default server and skips Factorio language services.
+Debugging remains available if only EmmyLua2 needs updating.
 
 For standalone Lua programs that load `emmy_core`, LSP4IJ includes the
 **EmmyLua Debug Adapter (Lua)** template. Under **Settings → Build, Execution,
@@ -215,7 +213,7 @@ find `<Factorio home>/mods/my-mod/info.json`.
   The name stays the same across mod versions.
   Choose **Unlink mod** to remove the link and keep the source files.
 
-In 1.1.2-dev, both actions stay together in the Project view context menu
+Both actions stay together in the Project view context menu
 on macOS and Linux. Only **Link mod** is enabled for an unlinked source
 and only **Unlink mod** for a linked one. Both are disabled for a mod
 already in the `mods` folder or when the location badge shows an error.
@@ -289,7 +287,7 @@ Factorio guards its formatting feature against selection of another mod's server
 the upstream LSP4IJ fix applies file enablement to its shared selection helpers.
 This corrects silent formatting failures with several module servers running.
 
-In **1.1.2-dev**, FDE recognizes `changelog.txt` directly under a discovered mod
+FDE recognizes `changelog.txt` directly under a discovered mod
 root and `locale/<language>/*.cfg` at any depth in the mod, including scenarios,
 campaigns and tutorials. This also applies to configured dependency mods.
 Locale files in the game's loaded data library get highlighting for reference.
@@ -357,7 +355,7 @@ Create a **Factorio** run configuration and select its module. FDE selects a sol
 detected module automatically. You can choose an installation, save ZIP and
 working directory for this run.
 
-In 1.1.2-dev, the game chooses its mods folder in this order.
+The game chooses its mods folder in this order.
 
 1. **Mod directory** explicitly selects the folder, even with a custom config file.
 2. With **Mod directory** blank and **Config file** set, Factorio uses the
@@ -465,7 +463,7 @@ package option controls the full Publish workflow; it does not disable this
 explicit synchronization action. **Upload Mod ZIP** has a separate confirmation
 for the selected existing archive, while **Publish** describes the full release.
 
-The first portal operation asks for an API key. In 1.1.2-dev, choose the
+The first portal operation asks for an API key. Choose the
 **with New Key…** option in the confirmation to replace a saved key. FDE
 stores a new key in IntelliJ Password Safe only after the command succeeds.
 The key is shared by all projects in the IDE. To remove it, choose
