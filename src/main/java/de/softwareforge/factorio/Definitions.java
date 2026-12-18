@@ -86,7 +86,7 @@ public final class Definitions {
         indicator.checkCanceled();
         FactorioServerManager.get(project).configure(scopes, failed, requested);
         store.prune(cache);
-        log.accept("Configured Factorio API libraries for " + scopes.size() + " mods.\n");
+        log.accept("Configured Factorio API libraries for " + scopes.size() + (scopes.size() == 1 ? " mod.\n" : " mods.\n"));
         if (!errors.isEmpty()) {
             var summary = new StringJoiner("\n");
             errors.forEach((reason, names) -> summary.add(String.join(", ", names) + ": " + reason));
@@ -158,8 +158,13 @@ public final class Definitions {
         for (Path input : List.of(runtime, prototypes, Toolkit.cli(project))) hash(digest, input);
         Path generated = cache.resolve("api-" + key(digest));
         store.use(generated, indicator::checkCanceled);
-        if (!Files.isRegularFile(generated.resolve("complete"))) {
-            String version = PathsAndMods.read(runtime).get("application_version").getAsString();
+        Path marker = generated.resolve("complete");
+        String version;
+        if (Files.isRegularFile(marker)) {
+            // The cache records the docs version, which may differ from the selected game executable.
+            version = Files.readString(marker).strip();
+        } else {
+            version = PathsAndMods.read(runtime).get("application_version").getAsString();
             DefinitionCache.publish(generated, version, staging -> {
                 var command = Toolkit.command(project, "docs", staging.toString(), "--target", API_TARGET,
                     "--docs", runtime.toString(), "--protos", prototypes.toString(),
@@ -171,7 +176,9 @@ public final class Definitions {
                 }
             });
         }
-        return generated.resolve("factorio/library").toRealPath();
+        Path library = generated.resolve("factorio/library").toRealPath();
+        log.accept("Factorio " + version + " API definitions from " + docs + "\n");
+        return library;
     }
 
     private List<Path> unpack(Path archive) throws Exception {

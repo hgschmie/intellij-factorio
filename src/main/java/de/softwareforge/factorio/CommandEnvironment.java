@@ -2,33 +2,34 @@ package de.softwareforge.factorio;
 
 import com.intellij.execution.configurations.GeneralCommandLine;
 import com.intellij.util.EnvironmentUtil;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.*;
 
 /** FMTK commands and release previews share IntelliJ's shell environment. */
 final class CommandEnvironment {
     private CommandEnvironment() {}
-    // Run under Node, just like FMTK, so diagnostics sees its actual inherited PATH.
-    static final String TOOL_PATHS = """
-        const fs = require('fs'), path = require('path');
-        const directories = (process.env.PATH || '').split(path.delimiter);
-        const suffixes = process.platform === 'win32'
-            ? ['', ...(process.env.PATHEXT || '.EXE;.COM;.BAT;.CMD').split(';')] : [''];
-        for (const tool of ['git', 'gpg']) {
-            let found;
-            for (const directory of directories) {
-                for (const suffix of suffixes) {
-                    const file = path.resolve(directory, tool + suffix);
-                    try {
-                        fs.accessSync(file, fs.constants.X_OK);
-                        if (fs.statSync(file).isFile()) { found = file; break; }
-                    } catch {}
+    // Look up optional tools on FMTK's Command PATH even when Node itself is missing.
+    static Optional<Path> findTool(String name, String pathOverride) {
+        var env = new TreeMap<String, String>(String.CASE_INSENSITIVE_ORDER);
+        env.putAll(environment(pathOverride));
+        String[] suffixes = java.io.File.pathSeparatorChar == ';'
+            ? (";" + env.getOrDefault("PATHEXT", ".EXE;.COM;.BAT;.CMD")).split(";") : new String[]{""};
+        for (String directory : env.getOrDefault("PATH", "").split(java.io.File.pathSeparator)) {
+            try {
+                Path dir = Path.of(directory);
+                if (!dir.isAbsolute()) continue;
+                for (String suffix : suffixes) {
+                    Path file = dir.resolve(name + suffix);
+                    if (Files.isRegularFile(file) && Files.isExecutable(file)) return Optional.of(file);
                 }
-                if (found) break;
+            } catch (InvalidPathException ignored) {
+                // A malformed PATH entry must not hide tools in later directories.
             }
-            console.log(tool + ': ' + (found || 'not found on Command PATH'));
         }
-        """;
+        return Optional.empty();
+    }
     static Map<String,String> environment(String pathOverride) {
         var env = new HashMap<>(EnvironmentUtil.getEnvironmentMap());
         if (!pathOverride.isBlank()) {

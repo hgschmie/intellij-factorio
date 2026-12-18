@@ -70,7 +70,7 @@ public final class Processes implements Disposable {
                 descendants.get(process).addAll(process.descendants().toList());
                 indicator.checkCanceled();
                 if (timeout != null && System.nanoTime() - started >= timeout.toNanos()) {
-                    throw new IOException("Factorio API generation timed out after " + timeout.toSeconds() + " seconds.");
+                    throw new IOException("Command timed out after " + timeout.toSeconds() + " seconds.");
                 }
                 process.waitFor(100, TimeUnit.MILLISECONDS);
             }

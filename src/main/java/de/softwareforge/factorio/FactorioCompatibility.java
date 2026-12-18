@@ -9,16 +9,18 @@ import org.jetbrains.annotations.Nullable;
 
 /** Checks installed companions before FDE claims Lua files or launches a debugger. */
 final class FactorioCompatibility {
-    private static final String EMMY_MIN = "0.30.0-228";
-    private static final String LSP_MIN = "0.31.0";
+    static final String EMMY_MIN = "0.30.0-228";
+    static final String LSP_MIN = "0.31.0";
     private static final String RESTART = " Open Settings → Plugins and restart the IDE after updating.";
 
     private FactorioCompatibility() {}
 
     // Both plugin dependencies are fixed for the lifetime of FDE's class loader.
-    private static final class Installed {
-        static final Problems problems = check(version("com.cppcxy.Intellij-EmmyLua"),
-            version("com.redhat.devtools.lsp4ij"), FactorioCompatibility.class.getClassLoader());
+    static final class Installed {
+        static final String emmy = display(version("com.cppcxy.Intellij-EmmyLua"));
+        static final String lsp = display(version("com.redhat.devtools.lsp4ij"));
+        static final boolean routing = hasRouting(FactorioCompatibility.class.getClassLoader());
+        static final Problems problems = check(emmy, lsp, routing);
     }
 
     private static @Nullable String version(String id) {
@@ -37,8 +39,12 @@ final class FactorioCompatibility {
     record Problems(@Nullable String services, @Nullable String debugger) {}
 
     static Problems check(String emmy, String lsp, ClassLoader loader) {
+        return check(emmy, lsp, hasRouting(loader));
+    }
+
+    private static Problems check(String emmy, String lsp, boolean routing) {
         var problems = new ArrayList<String>();
-        if (!atLeast(emmy, EMMY_MIN) || !hasRouting(loader)) {
+        if (!atLeast(emmy, EMMY_MIN) || !routing) {
             problems.add("Install the FDE companion EmmyLua2 " + EMMY_MIN
                 + " or later with mod routing support (installed: " + display(emmy) + ").");
         }
@@ -58,7 +64,7 @@ final class FactorioCompatibility {
         return version == null || version.isBlank() ? "unknown" : version;
     }
 
-    private static boolean atLeast(String version, String minimum) {
+    static boolean atLeast(String version, String minimum) {
         return version != null && version.matches("[0-9]+\\.[0-9]+\\.[0-9]+([.-].+)?")
             && VersionComparatorUtil.compare(version, minimum) >= 0;
     }

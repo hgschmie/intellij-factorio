@@ -1,6 +1,7 @@
 package de.softwareforge.factorio;
 
 import com.intellij.execution.filters.TextConsoleBuilderFactory;
+import com.intellij.execution.process.ConsoleHighlighter;
 import com.intellij.execution.ui.ConsoleView;
 import com.intellij.execution.ui.ConsoleViewContentType;
 import com.intellij.openapi.actionSystem.*;
@@ -17,6 +18,8 @@ import java.awt.BorderLayout;
 
 /** One live, disposable console per FMTK operation. */
 final class FactorioOutput {
+    private static final ConsoleViewContentType PASS = new ConsoleViewContentType("Factorio pass", ConsoleHighlighter.GREEN);
+    private static final ConsoleViewContentType FAIL = new ConsoleViewContentType("Factorio fail", ConsoleHighlighter.RED);
     private final ConsoleView console;
     private volatile ProgressIndicator indicator;
     private volatile boolean finished;
@@ -54,6 +57,10 @@ final class FactorioOutput {
     }
     private void cancel() { var active = indicator; if (!finished && active != null) active.cancel(); }
     void print(String text, ConsoleViewContentType type) { if (!closed) console.print(text, type); }
+    void printCheck(ToolchainCheck.Result result) {
+        print(result.mark(), result.passed() ? PASS : FAIL);
+        print(result.columns(), ConsoleViewContentType.NORMAL_OUTPUT);
+    }
     void finish(String text, boolean error) {
         finished = true;
         print(text + "\n", error ? ConsoleViewContentType.ERROR_OUTPUT : ConsoleViewContentType.SYSTEM_OUTPUT);

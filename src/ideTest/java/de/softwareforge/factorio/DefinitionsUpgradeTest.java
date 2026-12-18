@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 /** Verifies that generator upgrades replace managed API libraries without editing existing caches. */
 public class DefinitionsUpgradeTest extends HeavyPlatformTestCase {
     private FactorioToolchain.Catalog savedTools;
+    private final StringBuilder output = new StringBuilder();
     @Override protected void tearDown() throws Exception {
         try { FactorioServerManager.get(getProject()).configure(List.of()); }
         finally { FactorioToolchain.get().loadState(savedTools); super.tearDown(); }
@@ -47,9 +48,12 @@ public class DefinitionsUpgradeTest extends HeavyPlatformTestCase {
         Files.writeString(cli, generator("before"));
         catalog.cli = cli.toString();
         Path before = generate(root);
+        String source = "Factorio 2.1.23 API definitions from " + docs;
+        assertTrue(output.toString(), output.toString().contains(source));
         assertEquals("-- before\n", Files.readString(before.resolve("defines.lua")));
         assertEquals("2.1.23", Files.readString(before.getParent().getParent().resolve("complete")));
         assertEquals(before, generate(root));
+        assertTrue(output.toString(), output.toString().contains(source));
         assertEquals("before\n", Files.readString(root.resolve("generations.log")));
 
         Path relocated = Files.copy(cli, tools.resolve("relocated.mjs"));
@@ -72,6 +76,11 @@ public class DefinitionsUpgradeTest extends HeavyPlatformTestCase {
         var importer = new FactorioImport.Builder();
         importer.setFileToImport(betaMod.toString());
         var module = importer.commit(getProject(), null, null, null).getFirst();
+        FactorioModules.get(getProject()).refresh();
+        assertEquals(after, generate(root));
+        assertEquals(1L, output.toString().lines().filter(source::equals).count());
+        assertTrue(output.toString().contains("Configured Factorio API libraries for 2 mods."));
+
         var beta = FactorioInstallation.create("Beta", tools.resolve("beta/bin/x64/factorio").toString());
         var betaDocs = Files.createDirectories(tools.resolve("beta-api"));
         Files.writeString(betaDocs.resolve("runtime-api.json"), "{\"application_version\":\"2.1.24\"}");
@@ -82,6 +91,8 @@ public class DefinitionsUpgradeTest extends HeavyPlatformTestCase {
         FactorioModuleSettings.get(module).installationId = beta.id;
         FactorioModules.get(getProject()).refresh();
         assertEquals(after, generate(root));
+        assertTrue(output.toString(), output.toString().contains(source));
+        assertTrue(output.toString(), output.toString().contains("Factorio 2.1.24 API definitions from " + betaDocs));
         Path betaConfig = Definitions.cache(getProject()).resolve("language-servers/"
             + ModLanguageScope.identity(root, betaMod.toRealPath()) + "/workspace/managed-emmy-config.json");
         var betaLibraries = PathsAndMods.read(betaConfig).getAsJsonObject("workspace").getAsJsonArray("library");
@@ -92,8 +103,9 @@ public class DefinitionsUpgradeTest extends HeavyPlatformTestCase {
     }
 
     private Path generate(Path root) throws Exception {
+        output.setLength(0);
         var generation = CompletableFuture.runAsync(() -> {
-            try { Definitions.generate(getProject(), new EmptyProgressIndicator(), message -> {}); }
+            try { Definitions.generate(getProject(), new EmptyProgressIndicator(), output::append); }
             catch (Exception error) { throw new CompletionException(error); }
         });
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);

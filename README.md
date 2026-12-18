@@ -156,13 +156,22 @@ and install only the new FDE ZIP after updating LSP4IJ.
 The EmmyLua2 ZIP includes the customized analyzer for x86_64 and arm64 on macOS,
 Linux and Windows. See the [installation guide](https://factorio-fde.software-forge.com/install.html).
 
-**Tools → Factorio → Check Factorio Toolchain** checks the installed plugin
-versions and the mod routing support in EmmyLua2. FDE needs the companion
-0.30.0-228 or later with those hooks. A newer build from another source may
-lack them. If the check fails, install the companion from the FDE release and
-update LSP4IJ as indicated, then restart the IDE. Until the plugins are compatible,
-FDE leaves Lua files to the default server and skips Factorio language services.
-Debugging remains available if only EmmyLua2 needs updating.
+**Tools → Factorio → Check Factorio Toolchain** shows the detected and expected
+values side by side. A green ✓ means the check passed. A red ✗ identifies a
+mismatch or a tool FDE could not run. The log includes command output and paths.
+
+- FDE checks LSP4IJ 0.31.0 or later, EmmyLua2 0.30.0-228 or later and EmmyLua2
+  mod routing. A newer build can lack routing. In that case install the companion
+  from the FDE release and restart the IDE. Until the plugins are compatible,
+  FDE leaves Lua files to the default server and skips Factorio language services.
+  Debugging remains available if only EmmyLua2 needs updating.
+- FDE checks Node.js 22.7.0 or later and compares the FMTK CLI version with the
+  bundled version. A custom CLI with a different version shows a mismatch even
+  if it supports the commands you use.
+- FDE checks the project's selected Factorio executable for version 2.1.x and
+  native debugger support (`--dap`). This report excludes module overrides.
+- Git and GPG are optional. Missing tools show a red ✗ without failing the
+  required checks. Neither has a minimum version.
 
 For standalone Lua programs that load `emmy_core`, LSP4IJ includes the
 **EmmyLua Debug Adapter (Lua)** template. Under **Settings → Build, Execution,
@@ -534,7 +543,7 @@ IntelliJ's resolved shell environment. For Homebrew on Apple Silicon, for exampl
 
 Use absolute directories separated by `:` (`;` on Windows). The value is literal:
 `$PATH` and `~` are not expanded. Explicit Node and Factorio executable paths still
-take precedence. **Check Factorio Toolchain** reports Git and GPG lookup paths.
+take precedence. The **Check Factorio Toolchain** log shows the paths to Git and GPG.
 This setting does not change the language-server or debugger launch environment.
 
 ### Publish output and author

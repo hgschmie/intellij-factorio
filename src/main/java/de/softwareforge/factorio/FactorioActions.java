@@ -13,7 +13,9 @@ import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFileManager;
+import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.*;
 import java.util.*;
 import java.util.function.Consumer;
@@ -90,20 +92,23 @@ public final class FactorioActions {
     }
     public static final class Diagnose extends ProjectAction {
         @Override public void actionPerformed(AnActionEvent e) {
-            Project p=e.getProject();if(p==null)return;
-            background(p,"Check Factorio Toolchain",Toolkit.root(p),(indicator,log)->{
-                String problem = FactorioCompatibility.problem();
-                if (problem != null) throw new IllegalStateException(problem);
-                var s=FactorioToolchain.forProject(p);
-                Processes.get(p).run(List.of(s.node,"--version"),Toolkit.root(p),Map.of(),indicator,log);
-                Processes.get(p).run(List.of(s.node,"-e", CommandEnvironment.TOOL_PATHS),Toolkit.root(p),Map.of(),indicator,log);
-                // FMTK exposes its version in help; its "version" command edits a mod.
-                Processes.get(p).run(Toolkit.command(p,"--help"),Toolkit.root(p),Map.of(),indicator,log);
-                Processes.get(p).run(List.of(s.factorio,"--version"),Toolkit.root(p),FactorioInstallation.GAME_ENVIRONMENT,indicator,log);
-                String help=Processes.get(p).run(List.of(s.factorio,"--help"),Toolkit.root(p),FactorioInstallation.GAME_ENVIRONMENT,indicator,log);
-                if(!help.contains("--dap"))throw new IllegalStateException("This Factorio executable does not advertise native --dap support");
+            Project project = e.getProject();
+            if (project == null) return;
+            background(project, "Check Factorio Toolchain", Toolkit.root(project), (indicator, output) -> {
+                var results = new ToolchainCheck(project, indicator, output::detail).run();
+                output.accept(ToolchainCheck.Result.HEADER);
+                var failures = new ArrayList<String>();
+                for (var result : results) {
+                    output.detail(result.mark() + result.columns());
+                    output.console.printCheck(result);
+                    if (!result.passed() && !result.optional()) failures.add(result.name());
+                }
+                if (!failures.isEmpty()) throw new CheckFailed(String.join(", ", failures));
             });
         }
+    }
+    private static final class CheckFailed extends IOException {
+        CheckFailed(String failures) { super(failures); }
     }
     public static final class Restart extends ProjectAction {
         @Override public void actionPerformed(AnActionEvent e) {
@@ -131,7 +136,20 @@ public final class FactorioActions {
             });
         }
     }
-    private interface Job { void run(ProgressIndicator indicator,Consumer<String> output)throws Exception; }
+    private record Output(BufferedWriter writer, FactorioOutput console) implements Consumer<String> {
+        void detail(String text) {
+            try {
+                synchronized (writer) { writer.write(text); writer.flush(); }
+            } catch (IOException error) {
+                throw new UncheckedIOException(error);
+            }
+        }
+        @Override public void accept(String text) {
+            detail(text);
+            console.print(text, com.intellij.execution.ui.ConsoleViewContentType.NORMAL_OUTPUT);
+        }
+    }
+    private interface Job { void run(ProgressIndicator indicator, Output output) throws Exception; }
     private static void background(Project p,String title,Path directory,Job job) {
         var documents=FileDocumentManager.getInstance();
         for(var document:documents.getUnsavedDocuments()) {
@@ -151,7 +169,7 @@ public final class FactorioActions {
                     path = Files.createTempFile(logDirectory(p), "fde-", ".log");
                     console.print("Log: " + path + "\n",com.intellij.execution.ui.ConsoleViewContentType.SYSTEM_OUTPUT);
                     try(var writer=Files.newBufferedWriter(path)) {
-                        job.run(indicator,line->{ try { synchronized(writer) { writer.write(line); writer.flush(); } console.print(line,com.intellij.execution.ui.ConsoleViewContentType.NORMAL_OUTPUT); } catch(Exception ex) { throw new RuntimeException(ex); } });
+                        job.run(indicator, new Output(writer, console));
                     }
                     console.finish(title+" completed.",false);
                     report(p,title+" completed.",false,path);
@@ -159,7 +177,7 @@ public final class FactorioActions {
                 catch(Exception error) {
                     String message = title + " failed: " + error.getMessage();
                     console.finish(message, true);
-                    boolean showLog = error instanceof Processes.CommandFailed
+                    boolean showLog = error instanceof CheckFailed || error instanceof Processes.CommandFailed
                         || error.getCause() instanceof Processes.CommandFailed || message.length() > NOTIFICATION_LIMIT;
                     report(p, message, true, showLog ? path : null);
                 }
