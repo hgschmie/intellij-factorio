@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 /** Checks the project toolchain without letting one failed command hide the other results. */
 final class ToolchainCheck {
     private static final String NODE_MIN = "22.7.0";
-    private static final String FMTK_BUNDLED = "2.2.0-15";
+    private static final String FMTK_BUNDLED = "2.2.0-16";
     private static final Pattern VERSION = Pattern.compile("(?m)^v?(\\d+\\.\\d+\\.\\d+(?:[-+][\\w.-]+)?)\\s*$");
     private static final Pattern GAME = Pattern.compile("(?im)^(?:Version:\\s*|Factorio )?(\\d+\\.\\d+\\.\\d+)(?=\\s|$)");
     private static final Pattern DAP = Pattern.compile("(?m)(?:^|\\s)--dap(?=\\s|$)");
