@@ -82,8 +82,9 @@ without open files. Start services reuses running servers. The tab uses received
 diagnostics and preserves module/severity/text filters and navigation.
 See [Factorio Problems](docs/PROBLEMS.md) for reporting coverage.
 
-Source-root ownership coordination with EmmyLua2 remains enabled. Use EmmyLua2
-`0.30.0-228` and the official LSP4IJ `0.31.0` release for development.
+For development, use FDE `1.1.3-dev` with EmmyLua2 `0.30.0-234` and LSP4IJ
+`0.31.0`. In Factorio mod sources, FDE suppresses the standalone EmmyLua
+breakpoint choice. Existing breakpoints and other DAP choices remain available.
 LuaLS is not supported.
 
 FDE uses [Factorio Modding Tool Kit (FMTK)](https://github.com/justarandomgeek/vscode-factoriomod-debug)
@@ -165,6 +166,9 @@ mismatch or a tool FDE could not run. The log includes command output and paths.
   from the FDE release and restart the IDE. Until the plugins are compatible,
   FDE leaves Lua files to the default server and skips Factorio language services.
   Debugging remains available if only EmmyLua2 needs updating.
+- The optional Lua breakpoint filter requires companion build 234 or later.
+  With earlier compatible builds, IntelliJ still offers the standalone EmmyLua
+  breakpoint choice alongside Factorio. Lua services and debugging still work.
 - FDE checks Node.js 22.7.0 or later and compares the FMTK CLI version with the
   bundled version. A custom CLI with a different version shows a mismatch even
   if it supports the commands you use.

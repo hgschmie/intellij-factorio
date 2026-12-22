@@ -56,7 +56,8 @@ public class ToolchainCheckTest extends HeavyPlatformTestCase {
         executable("gpg", "echo 'gpg (GnuPG) 2.4.8'");
         var details = new StringBuilder();
         var results = new ToolchainCheck(getProject(), new EmptyProgressIndicator(), details::append).run();
-        assertEquals(9, results.size());
+        assertEquals(10, results.size());
+        assertResult(results, "Lua breakpoint filter", "available", true);
         assertResult(results, "Node.js", "22.6.9", false);
         assertResult(results, "FMTK CLI", "2.2.0-14", false);
         assertResult(results, "Factorio", "2.1.28", true);
@@ -110,7 +111,7 @@ public class ToolchainCheckTest extends HeavyPlatformTestCase {
             String text = awaitReport();
             assertTrue(text, text.contains("Detected") && text.contains("Expected"));
             assertTrue(text, text.contains("Check Factorio Toolchain completed."));
-            assertEquals(text, 7L, text.lines().filter(line -> line.startsWith("✓")).count());
+            assertEquals(text, 8L, text.lines().filter(line -> line.startsWith("✓")).count());
             assertEquals(text, 2L, text.lines().filter(line -> line.startsWith("✗")).count());
             assertFalse(text, text.contains("Verbose adapter description"));
             String log = text.lines().filter(line -> line.startsWith("Log: ")).findFirst().orElseThrow();

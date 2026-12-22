@@ -47,6 +47,7 @@ final class ToolchainCheck {
         String emmy = FactorioCompatibility.Installed.emmy;
         String lsp = FactorioCompatibility.Installed.lsp;
         boolean routing = FactorioCompatibility.Installed.routing;
+        boolean filter = FactorioCompatibility.hasBreakpointFilter(FactorioCompatibility.class.getClassLoader());
         String node = version(VERSION, probe(() -> List.of(tools.node, "--version"), Map.of()));
         // The --version flag is read-only. The "version" subcommand edits a mod.
         String fmtk = version(VERSION, probe(() -> Toolkit.command(project, "--version"), Map.of()));
@@ -58,6 +59,7 @@ final class ToolchainCheck {
             minimum("LSP4IJ", lsp, FactorioCompatibility.LSP_MIN),
             minimum("EmmyLua2", emmy, FactorioCompatibility.EMMY_MIN),
             new Result("EmmyLua2 mod routing", routing ? "available" : "missing", "required", routing, false),
+            new Result("Lua breakpoint filter", filter ? "available" : "missing", "EmmyLua2 0.30.0-234+ (optional)", filter, true),
             minimum("Node.js", node, NODE_MIN),
             new Result("FMTK CLI", fmtk, FMTK_BUNDLED + " (bundled)", FMTK_BUNDLED.equals(fmtk), false),
             new Result("Factorio", game, "2.1.x", game.startsWith("2.1."), false),

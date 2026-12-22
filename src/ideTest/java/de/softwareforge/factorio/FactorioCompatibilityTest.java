@@ -29,13 +29,25 @@ public class FactorioCompatibilityTest extends HeavyPlatformTestCase {
         assertTrue(FactorioCompatibility.check(null, "unknown", loader).services().contains("unknown"));
     }
 
-    public void testNewerEmmyLuaWithoutRoutingIsIncompatible() {
-        var unpatched = new ClassLoader(loader) {
+    public void testMissingBreakpointFilterPreservesServicesAndDebugging() {
+        var older = without("com.tang.intellij.lua.debugger.LuaLineBreakpointFilter");
+        assertFalse(FactorioCompatibility.hasBreakpointFilter(older));
+        var problems = FactorioCompatibility.check("0.30.0-228", "0.31.0", older);
+        assertNull(problems.services());
+        assertNull(problems.debugger());
+    }
+
+    private ClassLoader without(String missingClass) {
+        return new ClassLoader(loader) {
             @Override protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-                if (name.equals("com.cppcxy.ide.lsp.EmmyLuaServerRouting")) throw new ClassNotFoundException(name);
+                if (name.equals(missingClass)) throw new ClassNotFoundException(name);
                 return super.loadClass(name, resolve);
             }
         };
+    }
+
+    public void testNewerEmmyLuaWithoutRoutingIsIncompatible() {
+        var unpatched = without("com.cppcxy.ide.lsp.EmmyLuaServerRouting");
         var problems = FactorioCompatibility.check("0.31.0", "0.31.0", unpatched);
         assertNull(problems.debugger());
         String problem = problems.services();

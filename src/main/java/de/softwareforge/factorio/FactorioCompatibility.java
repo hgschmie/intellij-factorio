@@ -69,6 +69,16 @@ final class FactorioCompatibility {
             && VersionComparatorUtil.compare(version, minimum) >= 0;
     }
 
+    // Breakpoint filtering is independent of Lua services and DAP.
+    static boolean hasBreakpointFilter(ClassLoader loader) {
+        try {
+            Class.forName("com.tang.intellij.lua.debugger.LuaLineBreakpointFilter", false, loader);
+            return true;
+        } catch (ClassNotFoundException | LinkageError unavailable) {
+            return false;
+        }
+    }
+
     // A newer upstream EmmyLua2 can share the plugin ID without the companion's hooks.
     private static boolean hasRouting(ClassLoader loader) {
         try {
