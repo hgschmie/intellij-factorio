@@ -493,7 +493,10 @@ public final class FactorioDebug {
     public static final class Breakpoint extends DAPBreakpointTypeBase<DAPBreakpointProperties> {
         public Breakpoint() { super("softwareforge-factorio-line", "Factorio Lua Breakpoints"); }
         @Override public DAPBreakpointProperties createBreakpointProperties(VirtualFile file,int line) { return new DAPBreakpointProperties(); }
-        @Override public boolean canPutAt(VirtualFile file,int line,Project project) { return FactorioSettings.servicesEnabled(project) && "lua".equals(file.getExtension()); }
+        static boolean accepts(Project project, VirtualFile file) {
+            return "lua".equals(file.getExtension()) && FactorioSettings.servicesEnabled(project);
+        }
+        @Override public boolean canPutAt(VirtualFile file,int line,Project project) { return accepts(project, file); }
         @Override public int getPriority() { return 1000; }
     }
     public static final class Handler extends DAPBreakpointHandlerBase<XLineBreakpoint<DAPBreakpointProperties>> {
