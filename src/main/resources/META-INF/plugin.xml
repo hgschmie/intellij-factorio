@@ -44,6 +44,7 @@
   <extensions defaultExtensionNs="com.cppcxy.Intellij-EmmyLua">
     <serverProvider implementation="de.softwareforge.factorio.FactorioServerManager$Routing"/>
     <languageLevelProvider implementation="de.softwareforge.factorio.FactorioLuaLanguageLevel"/>
+    <lineBreakpointFilter implementation="de.softwareforge.factorio.FactorioBreakpointFilter"/>
   </extensions>
   <actions>
     <group id="SoftwareforgeFactorio.ModLinks" class="de.softwareforge.factorio.ModLinkAction$Group" popup="false">

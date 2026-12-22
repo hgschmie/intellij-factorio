@@ -68,15 +68,20 @@ val verifyIdeDependencies = tasks.register("verifyIdeDependencies") {
         }
         checkPin(lspPin, lsp4ijDir.resolve("artifact.lock"))
         checkPin(emmyPin, emmyDir.resolve("server/darwin-arm64/analyzer.lock"))
-        check(emmyDir.resolve("lib").listFiles().orEmpty().filter { it.extension == "jar" }.any { jar ->
-            ZipFile(jar).use { it.getEntry("com/cppcxy/ide/lsp/EmmyLuaServerProvider.class") != null }
-        }) { "EmmyLua2 is missing the file-routing hook. Rebuild work/patched-build." }
-        check(emmyDir.resolve("lib").listFiles().orEmpty().filter { it.extension == "jar" }.any { jar ->
-            ZipFile(jar).use { it.getEntry("com/cppcxy/ide/lsp/EmmyLuaClientFeatures.class") != null }
-        }) { "EmmyLua2 is missing workspace ownership support. Install/prepare patched build 154 or later." }
-        check(emmyDir.resolve("lib").listFiles().orEmpty().filter { it.extension == "jar" }.any { jar ->
-            ZipFile(jar).use { it.getEntry("com/tang/intellij/lua/lang/LuaLanguageLevelProvider.class") != null }
-        }) { "EmmyLua2 is missing the language-level hook. Install/prepare patched build 121 or later." }
+        val missingHooks = mutableMapOf(
+            "com/cppcxy/ide/lsp/EmmyLuaServerProvider.class" to "file routing",
+            "com/cppcxy/ide/lsp/EmmyLuaClientFeatures.class" to "workspace ownership",
+            "com/tang/intellij/lua/lang/LuaLanguageLevelProvider.class" to "language levels",
+            "com/tang/intellij/lua/debugger/LuaLineBreakpointFilter.class" to "line breakpoint filtering"
+        )
+        for (jar in emmyDir.resolve("lib").listFiles().orEmpty()) {
+            if (jar.extension != "jar") continue
+            ZipFile(jar).use { zip -> missingHooks.keys.removeIf { zip.getEntry(it) != null } }
+            if (missingHooks.isEmpty()) break
+        }
+        check(missingHooks.isEmpty()) {
+            "EmmyLua2 is missing ${missingHooks.values.joinToString()}. Rebuild the FDE companion or set -PemmyPath."
+        }
     }
 }
 val toolkitRevision = providers.exec {
