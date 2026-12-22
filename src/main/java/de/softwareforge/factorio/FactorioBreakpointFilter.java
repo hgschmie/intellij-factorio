@@ -9,7 +9,7 @@ import java.nio.file.Path;
 
 /** Leaves breakpoint placement in mod sources to the Factorio debugger. */
 public final class FactorioBreakpointFilter implements LuaLineBreakpointFilter {
-    @Override public boolean suppressesBreakpoint(Project project, VirtualFile file) {
+    @Override public boolean suppressesLineBreakpoints(Project project, VirtualFile file) {
         if (project.isDisposed() || !file.isInLocalFileSystem()
                 || !FactorioDebug.Breakpoint.accepts(project, file)) return false;
 
