@@ -7,6 +7,7 @@ import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.ui.TextFieldWithBrowseButton;
 import com.intellij.openapi.util.IconLoader;
 import com.intellij.testFramework.HeavyPlatformTestCase;
+import com.intellij.util.ui.JBUI;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.redhat.devtools.lsp4ij.dap.DebugMode;
 import com.redhat.devtools.lsp4ij.dap.configurations.DAPRunConfiguration;
@@ -79,12 +80,16 @@ public class FactorioUiTest extends HeavyPlatformTestCase {
             assertTrue("Browse button is missing",children(browse,AbstractButton.class).stream().anyMatch(Component::isVisible));
             assertTrue("Single-line field stretched vertically",browse.getHeight()<=browse.getPreferredSize().height+2);
         }
-        for(var label:children(component,JLabel.class)) {
-            if(label.getLabelFor() instanceof JTextField input) {
-                var left=SwingUtilities.convertPoint(label,label.getWidth(),0,component);
-                var right=SwingUtilities.convertPoint(input,0,0,component);
-                assertTrue("Label/field gap too large for "+label.getText(),right.x-left.x<80);
-            }
+        // GridBagLayout aligns all fields after the widest label in the form.
+        var form = SwingUtilities.getAncestorOfClass(FactorioForms.Form.class, node);
+        assertNotNull(form);
+        var labels = children(form, JLabel.class).stream()
+            .filter(label -> label.getParent() == form && label.getLabelFor() != null).toList();
+        assertFalse("Settings form has no labelled controls", labels.isEmpty());
+        int columnEnd = labels.stream().mapToInt(label -> label.getX() + label.getWidth()).max().orElseThrow();
+        for (var label : labels) {
+            int gap = SwingUtilities.convertPoint(label.getLabelFor(), 0, 0, form).x - columnEnd;
+            assertTrue("Unexpected field gap for " + label.getText() + " " + gap, gap >= 0 && gap <= JBUI.scale(16));
         }
     }
     public void testRunConfigurationBrowsersAndRoundTrip() throws Exception {
