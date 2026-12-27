@@ -72,6 +72,27 @@ public class ToolchainCheckTest extends HeavyPlatformTestCase {
         assertResult(results, "Factorio", "2.0.76", false);
     }
 
+    public void testCustomCliUsesMinimumVersionAndIgnoresBuildMetadata() throws Exception {
+        executable("factorio", "echo 'Version: 2.1.28'");
+        tools.node = executable("node", """
+            if [ "$1" = --version ]; then echo v22.7.0
+            elif [ "$2" = --version ]; then /bin/cat "$1"
+            else exit 1; fi
+            """);
+        var cli = bin.resolve("custom.js");
+        tools.cli = cli.toString();
+        var check = new ToolchainCheck(getProject(), new EmptyProgressIndicator(), text -> {});
+        for (String version : List.of("2.2.0-16", "2.2.0-16+local.1", "2.2.0-100", "2.2.0", "2.2.0+local", "2.3.0", "2.3.0-custom")) {
+            Files.writeString(cli, version);
+            var row = assertResult(check.run(), "FMTK CLI", version, true);
+            assertEquals("2.2.0-16 or newer", row.expected());
+        }
+        for (String version : List.of("2.2.0-15", "2.2.0-9+local", "unknown")) {
+            Files.writeString(cli, version);
+            assertResult(check.run(), "FMTK CLI", version, false);
+        }
+    }
+
     public void testCommandFailuresDoNotHideLaterChecksOrSwallowCancellation() throws Exception {
         tools.node = bin.resolve("missing-node").toString();
         executable("factorio", "if [ \"$1\" = --help ]; then echo '  --dap  Start adapter'; else exit 3; fi");
@@ -89,10 +110,11 @@ public class ToolchainCheckTest extends HeavyPlatformTestCase {
         } catch (ProcessCanceledException expected) {}
     }
 
-    private static void assertResult(List<ToolchainCheck.Result> results, String name, String detected, boolean passed) {
+    private static ToolchainCheck.Result assertResult(List<ToolchainCheck.Result> results, String name, String detected, boolean passed) {
         var row = results.stream().filter(result -> result.name().equals(name)).findFirst().orElseThrow();
         assertEquals(name, detected, row.detected());
         assertEquals(name, passed, row.passed());
+        return row;
     }
 
     public void testActionPrintsOneRowPerCheckAndKeepsHelpInTheLog() throws Exception {

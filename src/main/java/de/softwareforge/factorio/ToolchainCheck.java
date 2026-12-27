@@ -3,6 +3,7 @@ package de.softwareforge.factorio;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.project.Project;
+import com.intellij.util.text.SemVer;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -13,8 +14,8 @@ import java.util.regex.Pattern;
 /** Checks the project toolchain without letting one failed command hide the other results. */
 final class ToolchainCheck {
     private static final String NODE_MIN = "22.7.0";
-    private static final String FMTK_BUNDLED = "2.2.0-16";
-    private static final Pattern VERSION = Pattern.compile("(?m)^v?(\\d+\\.\\d+\\.\\d+(?:[-+][\\w.-]+)?)\\s*$");
+    private static final SemVer FMTK_MIN = SemVer.parseFromText("2.2.0-16");
+    private static final Pattern VERSION = Pattern.compile("(?m)^v?(\\d+\\.\\d+\\.\\d+(?:-[\\w.-]+)?(?:\\+[\\w.-]+)?)\\s*$");
     private static final Pattern GAME = Pattern.compile("(?im)^(?:Version:\\s*|Factorio )?(\\d+\\.\\d+\\.\\d+)(?=\\s|$)");
     private static final Pattern DAP = Pattern.compile("(?m)(?:^|\\s)--dap(?=\\s|$)");
     private static final Pattern GIT = Pattern.compile("(?im)^git version (\\S+)");
@@ -61,11 +62,18 @@ final class ToolchainCheck {
             new Result("EmmyLua2 mod routing", routing ? "available" : "missing", "required", routing, false),
             new Result("Lua breakpoint filter", filter ? "available" : "missing", "EmmyLua2 0.30.0-234+ (optional)", filter, true),
             minimum("Node.js", node, NODE_MIN),
-            new Result("FMTK CLI", fmtk, FMTK_BUNDLED + " (bundled)", FMTK_BUNDLED.equals(fmtk), false),
+            fmtkVersion(fmtk),
             new Result("Factorio", game, "2.1.x", game.startsWith("2.1."), false),
             new Result("Factorio debugger", help == null ? "unavailable" : debugger, "--dap", dap, false),
             optional("Git", "git", GIT),
             optional("GPG", "gpg", GPG));
+    }
+
+    // Numbered FMTK builds precede the stable release. Build metadata does not affect precedence.
+    private static Result fmtkVersion(String version) {
+        var detected = SemVer.parseFromText(version);
+        return new Result("FMTK CLI", version, FMTK_MIN.getRawVersion() + " or newer",
+            detected != null && detected.isGreaterOrEqualThan(FMTK_MIN), false);
     }
 
     private String gameCommand(String option) throws InterruptedException {

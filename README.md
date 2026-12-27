@@ -169,9 +169,10 @@ mismatch or a tool FDE could not run. The log includes command output and paths.
 - The optional Lua breakpoint filter requires companion build 234 or later.
   With earlier compatible builds, IntelliJ still offers the standalone EmmyLua
   breakpoint choice alongside Factorio. Lua services and debugging still work.
-- FDE checks Node.js 22.7.0 or later and compares the FMTK CLI version with the
-  bundled version. A custom CLI with a different version shows a mismatch even
-  if it supports the commands you use.
+- FDE checks for Node.js 22.7.0 or later and FMTK CLI 2.2.0-16 or later.
+  Custom FMTK builds can report a compatible version with build metadata,
+  such as `2.2.0-16+local`. The check compares versions only. Use the bundled
+  CLI to get all the FMTK changes included in this FDE build.
 - FDE checks the project's selected Factorio executable for version 2.1.x and
   native debugger support (`--dap`). This report excludes module overrides.
 - Git and GPG are optional. Missing tools show a red ✗ without failing the
