@@ -1,8 +1,8 @@
 # Factorio Development Environment (FDE)
 
 Factorio mod development for IntelliJ IDEA, implemented in Java under
-`de.softwareforge.factorio`. Release 1.1.2 supports IntelliJ IDEA 2026.2 and
-2026.3 on macOS with Apple silicon. [Release notes and downloads](https://github.com/hgschmie/intellij-factorio/releases/tag/v1.1.2).
+`de.softwareforge.factorio`. Release 1.2.0 supports IntelliJ IDEA 2026.2 and
+2026.3 on macOS with Apple silicon. [Release notes and downloads](https://github.com/hgschmie/intellij-factorio/releases/tag/v1.2.0).
 
 The bundled Factorio Modding Tool Kit (FMTK) describes the geometry and colors the
 game returns and the coordinate and color forms it accepts. It also distinguishes
@@ -82,7 +82,7 @@ without open files. Start services reuses running servers. The tab uses received
 diagnostics and preserves module/severity/text filters and navigation.
 See [Factorio Problems](docs/PROBLEMS.md) for reporting coverage.
 
-For development, use FDE `1.1.3-dev` with EmmyLua2 `0.30.0-234` and LSP4IJ
+Use FDE `1.2.0` with EmmyLua2 `0.30.0-240` and LSP4IJ
 `0.31.0`. In Factorio mod sources, FDE suppresses the standalone EmmyLua
 breakpoint choice. Existing breakpoints and other DAP choices remain available.
 LuaLS is not supported.
@@ -148,11 +148,12 @@ See [development layout](docs/DEVELOPMENT_LAYOUT.md) for all paths.
 
 ## Install and configure
 
-**FDE 1.1.2 requires LSP4IJ 0.31.0 or later.** In **Settings → Plugins**, install
+**FDE 1.2.0 requires LSP4IJ 0.31.0 or later.** In **Settings → Plugins**, install
 or update the official Red Hat LSP4IJ plugin. Then choose **Install Plugin from Disk**
-and install [EmmyLua2 0.30.0-228 and FDE 1.1.2](https://github.com/hgschmie/intellij-factorio/releases/tag/v1.1.2).
-Restart IntelliJ. If you already use the companion from FDE 1.0.2 or 1.1.1, keep it
-and install only the new FDE ZIP after updating LSP4IJ.
+and install [EmmyLua2 0.30.0-240 and FDE 1.2.0](https://github.com/hgschmie/intellij-factorio/releases/tag/v1.2.0).
+When upgrading from 1.1.2, update both ZIPs for the new analyzer and the
+Factorio breakpoint filter. Restart IntelliJ after installing them.
+The toolchain check accepts older companions that meet the minimum requirements below.
 
 The EmmyLua2 ZIP includes the customized analyzer for x86_64 and arm64 on macOS,
 Linux and Windows. See the [installation guide](https://factorio-fde.software-forge.com/install.html).

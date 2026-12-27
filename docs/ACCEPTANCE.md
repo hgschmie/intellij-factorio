@@ -1,3 +1,15 @@
+# FDE 1.2.0
+
+The packaged plugin passed 121 tests in the default suite on IntelliJ IDEA 2026.2. This includes 120 unit tests and one live debugger test that launched Factorio 2.1.28 twice.
+
+All 118 separate platform tests passed on both IDEA 2026.2 (262.8665.258) and 2026.3.2 (263.9005.84) on Apple silicon. We ran 107 tests headlessly and 11 with desktop windows. The native module filter test used IntelliJ’s headless test services with a real Swing window because the mock tool window cannot supply a native decorator. The generated API tests used matching game data and JSON files.
+
+A direct disconnect at a breakpoint in standalone Factorio 2.1.28 reproduced [game issue 137219](https://forums.factorio.com/viewtopic.php?t=137219) on macOS. FDE keeps the workaround that resumes the game before shutdown. The standalone probe exited cleanly three times with that change. The packaged shutdown code stopped headless Factorio 2.1.28 at a breakpoint on Linux ARM64 in 87 ms.
+
+The release matches the final development ZIP for all 226 FDE classes and for every bundled FMTK file. JetBrains Plugin Verifier found both FDE and EmmyLua2 0.30.0-240 compatible with both IDEs using LSP4IJ 0.31.0. FDE still has six internal API usages in LSP4IJ.
+
+The EmmyLua analyzer passed smoke tests for macOS, Linux and Windows on x86_64 and arm64. See the [release notes](releases/1.2.0.md) for details of the test environments.
+
 # FDE 1.1.2
 
 On Apple silicon, the release ZIP passed 120 unit tests on IntelliJ IDEA 2026.2. It passed 108 headless integration tests on each of IDEA 2026.2 and 2026.3.1. The live desktop game test and two native profiler window tests were excluded. The packaged shutdown code also stopped headless Factorio 2.1.28 at a breakpoint on Linux ARM64. The game exited with code 0 in 95 ms.
