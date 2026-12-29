@@ -94,6 +94,9 @@ format. FDE is the IntelliJ integration. The Factorio logo is by Wube Software.
 
 ## Build
 
+For the six-platform analyzer, paired plugin ZIPs, checksums and GitHub release,
+see [Package and release FDE](docs/BUILD_AND_RELEASE.md).
+
 Changes to installation, supported IDEs or platforms, and mod-author workflows
 also affect the public FDE guides. For a development build, record which guides
 need updating in the release handoff. For a public release, update the guides

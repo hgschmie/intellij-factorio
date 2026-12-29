@@ -1,6 +1,6 @@
 ---
 base: origin/main
-model: anthropic/claude-opus-5.5
+model: anthropic/claude-opus-5.6
 reasoning-enabled: true
 reasoning-exclude: true
 reasoning-max-tokens: 8192
