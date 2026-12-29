@@ -20,24 +20,47 @@ Keep the downloaded debugger and stock analyzer archives in that checkout's
 network access to populate caches. Use an absolute `FDE_CARGO_CACHE` to reuse
 a cache containing mac-arm64, mac-x64, linux and windows directories.
 
+The analyzer smoke tests run offline. The Linux tests reuse the Rust images
+from compilation. Windows tests use the local Wine images
+`fde-analyzer-wine:amd64-sid` and `fde-analyzer-wine:arm64-sid`. To prepare
+missing images on a new host, run the following once with network access.
+
+```sh
+for arch in amd64 arm64; do
+  docker build --platform "linux/$arch" -t "fde-analyzer-wine:$arch-sid" - <<'EOF'
+FROM debian:sid
+RUN apt-get update && apt-get install -y --no-install-recommends wine python3 qemu-user
+ENV WINEDEBUG=-all
+EOF
+done
+```
+
 ## Build
 
 To build FDE with a companion that has already passed testing, specify its exact ZIP.
 
 ```sh
-python3 -B scripts/build-plugins.py --emmy-zip ../plugins/IntelliJ-EmmyLua2-0.30.0-244.zip
+python3 -B scripts/build-plugins.py --emmy-zip ../plugins/IntelliJ-EmmyLua2-0.30.0-245.zip
 ```
 
 For an analyzer change, set EmmyLua2's `analyzer.lock` to the signed integration
-commit first. Supply the intended companion version explicitly. The following
-examples reproduce the build numbers in use when these scripts were introduced.
+commit first. Supply the intended companion version explicitly.
 
 ```sh
-python3 -B scripts/build-plugins.py --build-emmy 0.30.0-244 --emmy-only
+python3 -B scripts/build-plugins.py --build-emmy 0.30.0-245 --emmy-only
 ```
 
-This compiles all six binaries from one Git archive, runs the routing tests
-and checks the ZIP. Validate the companion before changing FDE's
+This compiles all six binaries from one Git archive and runs the routing tests.
+Both forms of `--build-emmy` check the ZIP and launch each packaged analyzer.
+The tests check the version, hover text, diagnostics and a clean shutdown.
+Both macOS binaries run locally. Linux and Windows run in disposable Docker
+containers. Only Windows x64 under Wine gets `ROSETTA_ADVERTISE_AVX=0` to
+avoid a Rosetta assertion during signal handling. This does not change the
+shipped binaries. A failed probe stops packaging before copying any ZIP.
+See the printed directory under `build/logs/analyzer-smoke-*` for each
+platform's `probe.log`, `startup.stderr` and `evidence/probe.stderr`.
+
+Validate the companion before changing FDE's
 `emmy-analyzer.lock`. Then use the tested ZIP in the first command. To build
 both from source in one run once both pins agree, omit `--emmy-only`.
 
@@ -61,8 +84,10 @@ ZIP in `upload/` directly. The prepared dependencies stay untouched.
    [1.2.0](releases/1.2.0.md). Use a signed release commit.
 2. Build the pair from clean sources. Run the [acceptance checks](ACCEPTANCE.md)
    on these artifacts, including both supported IDE versions, platform and
-   debugger tests, plugin verification and cross-platform analyzer smoke tests.
-   These checks are separate from packaging.
+   debugger tests and plugin verification. For a source build the preview
+   checks that the manifest records all six analyzer probes and the matching
+   companion ZIP hash. Reusing a tested ZIP skips these probes and requires
+   the separate hash approval below.
 3. Preview locally. Use the exact package directory printed by the build.
    When using `--emmy-zip`, supply `--approved-emmy-sha256 "$approved_sha256"`
    to both release commands. Take this hash from the original companion test

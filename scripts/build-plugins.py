@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 
+from analyzer_smoke import smoke_test
 from plugin_artifacts import (EMMY, FDE, ROOT, check_emmy, check_fde, checksums,
                               digest, git, pin, require, version)
 
@@ -123,7 +124,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     choice = parser.add_mutually_exclusive_group(required=True)
     choice.add_argument("--emmy-zip", type=Path, help="Use this exact validated companion")
-    choice.add_argument("--build-emmy", metavar="VERSION", help="Compile the six analyzers and package EmmyLua2")
+    choice.add_argument("--build-emmy", metavar="VERSION", help="Build EmmyLua2 and smoke-test all six analyzers")
     parser.add_argument("--emmy-source", type=Path, default=UPSTREAM / "Intellij-EmmyLua2-worktrees/patched-build")
     parser.add_argument("--emmy-only", action="store_true", help="Skip the FDE build")
     parser.add_argument("--copy", action="store_true", help="Also copy ZIPs to the workspace plugins directory")
@@ -161,6 +162,7 @@ def main():
             if not args.emmy_only and not number.endswith("-dev"):
                 require(not metadata["client_dirty"], "Commit the companion changes before a release build")
             emmy = compile_emmy(tmp, source, sdk, revision, args.build_emmy)
+            metadata["analyzer_smoke"] = smoke_test(emmy, args.build_emmy, tmp)
             require(metadata["client_commit"] == git(source, "rev-parse", "HEAD")
                     and (metadata["client_dirty"] or not git(source, "status", "--porcelain")),
                     "EmmyLua2 changed while building")
@@ -173,6 +175,8 @@ def main():
         if not args.emmy_only:
             files.append(compile_fde(tmp, sdk, emmy, number, toolkit))
             metadata.update(fde=number, fmtk=toolkit)
+        if args.build_emmy:
+            require(digest(emmy) == metadata["analyzer_smoke"]["sha256"], "Tested companion changed before packaging")
         require(commit == git(ROOT, "rev-parse", "HEAD") and (dirty or not git(ROOT, "status", "--porcelain")),
                 "FDE changed while building")
         destination = save_package(tmp, files, metadata)

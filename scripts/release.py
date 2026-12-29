@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import tempfile
 
-from plugin_artifacts import (EMMY, FDE, ROOT, check_emmy, check_fde, checksums, digest,
+from plugin_artifacts import (EMMY, FDE, PLATFORMS, ROOT, check_emmy, check_fde, checksums, digest,
                               git, pin, require, version)
 
 REPOSITORY = "hgschmie/intellij-factorio"
@@ -47,6 +47,8 @@ def plan(repo, package, approved_emmy_sha256=None):
         require(inputs.get("client_source") == "checkout" and inputs.get("client_dirty") is False
                 and re.fullmatch("[a-f0-9]{40}", inputs.get("client_commit", "")),
                 "Missing clean EmmyLua2 source revision")
+        require(inputs.get("analyzer_smoke") == {"sha256": digest(emmy), "platforms": list(PLATFORMS)},
+                "Missing or mismatched six-platform analyzer tests for this companion ZIP")
     check_emmy(emmy, revision)
     check_fde(fde, number, toolkit)
     notes = git(repo, "show", f"{head}:docs/releases/{number}.md")

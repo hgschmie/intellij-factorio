@@ -2,11 +2,13 @@
 from io import BytesIO
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import call, patch
 from zipfile import ZipFile, ZipInfo
 
+import analyzer_smoke
 import release
 from plugin_artifacts import EMMY, FDE, PLATFORMS, ROOT, check_emmy, check_machine, checksums, digest
 
@@ -67,6 +69,7 @@ class PackageTests(unittest.TestCase):
         sums.write_text(checksums([self.fde, self.emmy]))
         self.manifest = dict(client_source="checkout", client_commit="e"*40, client_dirty=False,
                              commit="c"*40, dirty=False, fde="1.0.0", emmy="1.0.0-1",
+                             analyzer_smoke={"sha256": digest(self.emmy), "platforms": list(PLATFORMS)},
                              fmtk="b"*40, analyzer="a"*40, lsp4ij={}, checksums=digest(sums))
         (self.package / "manifest.json").write_text(json.dumps(self.manifest))
         self.notes = "\n".join(f"{release.URL}/releases/download/v1.0.0/{p.name}" for p in self.upload.iterdir())
@@ -113,9 +116,55 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "permissions"):
             check_emmy(self.emmy, "a" * 40)
 
+    def test_smoke_tests_run_the_packaged_servers_and_scope_rosetta_to_windows_x64(self):
+        def check_command(command, *, cwd, **options):
+            target = cwd.name
+            windows = target.startswith("win32-")
+            binary = self.repo / target / ("emmylua_ls.exe" if windows else "emmylua_ls")
+            with ZipFile(self.emmy) as z:
+                self.assertEqual(binary.read_bytes(), z.read(f"{EMMY}/server/{target}/{binary.name}"))
+            self.assertTrue(options["check"])
+            self.assertEqual("ROSETTA_ADVERTISE_AVX=0" in command, target == "win32-x64")
+            if target.startswith("darwin-"):
+                self.assertEqual(command[-1], binary)
+                return
+            self.assertEqual(command[:2], ["docker", "run"])
+            self.assertEqual(command[command.index("--network") + 1], "none")
+            self.assertIn("linux/amd64" if target.endswith("-x64") else "linux/arm64", command)
+            self.assertEqual(command[-1], "/server/" + binary.name)
+            self.assertIn(f"{binary.parent}:/server:ro", command)
+            if target == "win32-x64":
+                flag = command.index("ROSETTA_ADVERTISE_AVX=0")
+                self.assertEqual(command[flag - 1], "-e")
+                self.assertLess(flag, command.index("fde-analyzer-wine:amd64-sid"))
+
+        with patch.object(analyzer_smoke, "ROOT", self.repo), patch("builtins.print"), \
+                patch("analyzer_smoke.subprocess.run", side_effect=check_command) as run:
+            receipt = analyzer_smoke.smoke_test(self.emmy, "1.0.0-1", self.repo)
+        self.assertEqual(receipt, self.manifest["analyzer_smoke"])
+        self.assertEqual([c.kwargs["cwd"].name for c in run.call_args_list], list(PLATFORMS))
+
+    def test_analyzer_failure_stops_without_retry(self):
+        failure = subprocess.CalledProcessError(1, "probe")
+        with patch.object(analyzer_smoke, "ROOT", self.repo), patch("builtins.print"), \
+                patch("analyzer_smoke.subprocess.run", side_effect=failure) as run:
+            with self.assertRaises(subprocess.CalledProcessError):
+                analyzer_smoke.smoke_test(self.emmy, "1.0.0-1", self.repo)
+            run.assert_called_once()
+
+    def test_release_requires_all_platforms_for_the_tested_companion(self):
+        receipt = self.manifest.pop("analyzer_smoke")
+        for evidence in (None, dict(receipt, sha256="f"*64), dict(receipt, platforms=list(PLATFORMS[:-1]))):
+            if evidence:
+                self.manifest["analyzer_smoke"] = evidence
+            (self.package / "manifest.json").write_text(json.dumps(self.manifest))
+            with self.assertRaisesRegex(ValueError, "six-platform"):
+                self.preview()
+
     def test_release_requires_clean_source_or_approved_archive(self):
         path = self.package / "manifest.json"
         del self.manifest["client_commit"]
+        del self.manifest["analyzer_smoke"]
         path.write_text(json.dumps(self.manifest))
         with self.assertRaisesRegex(ValueError, "source revision"):
             self.preview()
