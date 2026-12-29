@@ -5,16 +5,28 @@ The tab combines the diagnostics received by FDE's per-module EmmyLua and FMTK
 locale/changelog services. It does not collect unrelated default-server reports,
 Factorio API library diagnostics or other projects' results.
 
-Open **Filter Problems** (the eye on the left) to choose a module and a severity.
-Choose **All modules** and **All severities** to include errors, warnings,
-information and hints from every module. The search field matches the message,
-file path, module, source or diagnostic code.
+Open **Filter Problems** (the eye on the left). Check any combination of
+**Errors**, **Warnings**, **Hints** and **Information**, then check the mods
+you want to see. All boxes start checked. The menu stays open as you change
+your choices. If you clear every box in either section, the view shows no
+problems.
+
+Use **No Mods** on the left toolbar to clear the mod selection before
+checking a few mods. **All Mods** selects every mod. Both buttons preserve
+the severity filters and search text. Search matches the message, file
+path, module, source or diagnostic code.
+
+While the tab is open, a mod that temporarily disappears during a reload
+keeps its checkmark when it returns. **All Mods** and **No Mods** also
+apply to returning mods. New mods start checked by default. After you
+change the mod selection, new mods start checked only if you selected
+every mod listed at the time.
 
 By default, each module lists files by relative path. Toggle **Show Directory
 Tree** on the left to group those files by folder. FDE remembers the layout
 for this project. Each folder count includes all matching problems in its
 subfolders. For example, if one file has two warnings and another has one,
-their collapsed parent folder shows **(3)** with **Warnings** selected.
+their collapsed parent folder shows **(3)** with only **Warnings** checked.
 Module headings break down the matching problems by severity.
 
 Use **Expand All** or **Collapse All** to change the whole tree. Each message

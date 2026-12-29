@@ -73,13 +73,25 @@ public class FactorioProblemsTest extends HeavyPlatformTestCase {
         action.actionPerformed(event(action));
     }
 
-    private void filter(FactorioProblemsPanel panel, String text) {
+    private ActionGroup filters(FactorioProblemsPanel panel) {
         var menu = (ActionGroup) action(toolbar(panel).getActionGroup(), "Filter Problems");
         assertTrue(menu.isPopup());
         assertSame(AllIcons.Actions.GroupBy, menu.getTemplatePresentation().getIcon());
-        var choice = (ToggleAction) action(menu, text);
-        invoke(choice);
-        assertTrue(choice.isSelected(event(choice)));
+        return menu;
+    }
+
+    private void toggleFilter(FactorioProblemsPanel panel, String text) {
+        var checkbox = (ToggleAction) action(filters(panel), text);
+        boolean before = checkbox.isSelected(event(checkbox));
+        invoke(checkbox);
+        assertEquals(!before, checkbox.isSelected(event(checkbox)));
+    }
+
+    private List<String> checkedFilters(FactorioProblemsPanel panel) {
+        var menu = filters(panel);
+        return Arrays.stream(menu.getChildren(event(menu)))
+            .filter(a -> a instanceof ToggleAction toggle && toggle.isSelected(event(toggle)))
+            .map(a -> a.getTemplatePresentation().getText()).toList();
     }
 
     private TreePath path(Tree tree, int... indices) {
@@ -114,10 +126,15 @@ public class FactorioProblemsTest extends HeavyPlatformTestCase {
         var store = FactorioProblems.get(getProject());
         store.configure(List.of(module));
         var session = store.register(module);
-        store.update(session, module, file("mod/control.lua"), List.of(diagnostic("Warning", DiagnosticSeverity.Warning)),
+        store.update(session, module, file("mod/control.lua"), List.of(
+            diagnostic("Warning", DiagnosticSeverity.Warning), diagnostic("Unspecified", null)),
             new LSPDiagnosticFeature(), "EmmyLua");
         panel.refresh();
-        assertEquals("Factorio (1)", content.getDisplayName());
+        assertEquals("Factorio (2)", content.getDisplayName());
+        var tree = Objects.requireNonNull(UIUtil.findComponentOfType(panel, Tree.class));
+        assertEquals(List.of("Unspecified", "Warning"), leaves(tree).stream().map(FactorioProblemsModel.Problem::message).toList());
+        assertTrue(UIUtil.findComponentsOfType(panel, JLabel.class).stream().anyMatch(label ->
+            "2 problems · 1 error · 1 warning · 0 hints · 0 information".equals(label.getText())));
         store.remove(session);
         panel.refresh();
         assertEquals("Factorio", content.getDisplayName());
@@ -145,11 +162,11 @@ public class FactorioProblemsTest extends HeavyPlatformTestCase {
             var tree=Objects.requireNonNull(UIUtil.findComponentOfType(panel,Tree.class));
             assertEquals(3,leaves(tree).size());
             assertTrue(UIUtil.findComponentsOfType(panel, JComboBox.class).isEmpty());
-            filter(panel, "alpha");
+            toggleFilter(panel, "beta");
             assertEquals(2, leaves(tree).size());
-            filter(panel, "Warnings");
+            toggleFilter(panel, "Errors");
             assertEquals("Lua warning", leaves(tree).get(0).message());
-            filter(panel, "All severities");
+            toggleFilter(panel, "Errors");
             var search=Objects.requireNonNull(UIUtil.findComponentOfType(panel,SearchTextField.class));search.setText("Locale");
             assertEquals(1,leaves(tree).size());
             var node=(DefaultMutableTreeNode)((DefaultMutableTreeNode)((DefaultMutableTreeNode)tree.getModel().getRoot()).getChildAt(0)).getChildAt(0);
@@ -157,7 +174,8 @@ public class FactorioProblemsTest extends HeavyPlatformTestCase {
             tree.getActionMap().get("factorio.jump").actionPerformed(new java.awt.event.ActionEvent(tree,0,""));
             var editor=com.intellij.openapi.fileEditor.FileEditorManager.getInstance(getProject()).getSelectedTextEditor();
             assertNotNull(editor);assertEquals(1,editor.getCaretModel().getLogicalPosition().line);assertEquals(3,editor.getCaretModel().getLogicalPosition().column);
-            search.setText("");filter(panel, "All modules");
+            search.setText("");
+            invoke(action(toolbar(panel).getActionGroup(), "All Mods"));
             // A new panel/view uses existing results rather than opening each source file.
             store.remove(lua);panel.refresh();assertEquals(2,leaves(tree).size());
             store.update(lua,a,af,List.of(diagnostic("late",DiagnosticSeverity.Error)),feature,"EmmyLua");panel.refresh();assertEquals(2,leaves(tree).size());
@@ -182,9 +200,10 @@ public class FactorioProblemsTest extends HeavyPlatformTestCase {
         var editors = FileEditorManager.getInstance(getProject());
         editors.openFile(file, true);
         try {
-            store.update(store.register(module), module, file, List.of(diagnostic("Duplicate key", DiagnosticSeverity.Error)),
-                new LSPDiagnosticFeature(), "factorio-locale");
+            store.update(store.register(module), module, file, List.of(diagnostic("Duplicate key", null)),
+                new LSPDiagnosticFeature(), "Factorio locale/changelog");
             assertEquals(1, store.snapshot().problems().size());
+            assertEquals(DiagnosticSeverity.Error.getValue(), store.snapshot().problems().getFirst().severity());
             FileContentUtilCore.reparseFiles(file);
             assertEquals(1, store.snapshot().problems().size());
             WriteAction.run(() -> file.rename(this, "renamed.cfg"));
@@ -205,16 +224,195 @@ public class FactorioProblemsTest extends HeavyPlatformTestCase {
         try {
             var tree=Objects.requireNonNull(UIUtil.findComponentOfType(panel,Tree.class));
             assertEquals(4,leaves(tree).size());
-            assertTrue(UIUtil.findComponentsOfType(panel,JLabel.class).stream().anyMatch(label->
-                "4 problems · 1 error · 1 warning · 1 information · 1 hint".equals(label.getText())));
-            filter(panel, "Hints");
+            var counts = "4 problems · 1 error · 1 warning · 1 hint · 1 information";
+            assertEquals("mod  " + counts, label(tree, 0));
+            assertTrue(UIUtil.findComponentsOfType(panel, JLabel.class).stream().anyMatch(label -> counts.equals(label.getText())));
+            var options = List.of("Errors", "Warnings", "Hints", "Information", "mod");
+            assertEquals(options, checkedFilters(panel));
+            var menu = filters(panel);
+            var checkboxes = Arrays.stream(menu.getChildren(event(menu))).filter(ToggleAction.class::isInstance).toList();
+            assertEquals(options, checkboxes.stream().map(a -> a.getTemplatePresentation().getText()).toList());
+            for (var checkbox : checkboxes) {
+                assertEquals(KeepPopupOnPerform.Always, checkbox.getTemplatePresentation().getKeepPopupOnPerform());
+            }
+            toggleFilter(panel, "Warnings");
+            toggleFilter(panel, "Information");
+            assertEquals(List.of("Errors", "Hints", "mod"), checkedFilters(panel));
+            assertEquals(List.of("error", "hint"), leaves(tree).stream().map(FactorioProblemsModel.Problem::message).toList());
+            toggleFilter(panel, "Errors");
+            assertEquals("hint", leaves(tree).getFirst().message());
+            assertEquals("mod  1 problem · 0 errors · 0 warnings · 1 hint · 0 information", label(tree, 0));
+            toggleFilter(panel, "Hints");
+            assertTrue(leaves(tree).isEmpty());
+            panel.refresh();
+            assertEquals(List.of("mod"), checkedFilters(panel));
+            toggleFilter(panel, "Information");
             assertEquals(1, leaves(tree).size());
-            assertEquals("hint", leaves(tree).get(0).message());
-            filter(panel, "Information");
+            assertEquals("information", leaves(tree).getFirst().message());
+        } finally { Disposer.dispose(panel); }
+    }
+
+    public void testModCheckboxesAndBulkActionsRespectSeverityAndSearch() throws Exception {
+        var alpha = new FactorioProblemsModel.Module(root.resolve("alpha"), "alpha");
+        var beta = new FactorioProblemsModel.Module(root.resolve("beta"), "beta");
+        var gamma = new FactorioProblemsModel.Module(root.resolve("gamma"), "gamma");
+        var store = FactorioProblems.get(getProject());
+        store.configure(List.of(alpha, beta, gamma));
+        for (var mod : List.of(alpha, beta, gamma)) {
+            store.update(store.register(mod), mod, file(mod.name() + "/scripts/main.lua"), List.of(
+                diagnostic("Missing field", DiagnosticSeverity.Error),
+                diagnostic("Missing argument", DiagnosticSeverity.Warning),
+                diagnostic("Unused local", DiagnosticSeverity.Warning)), new LSPDiagnosticFeature(), "EmmyLua");
+        }
+
+        var panel = new FactorioProblemsPanel(getProject());
+        try {
+            var tree = Objects.requireNonNull(UIUtil.findComponentOfType(panel, Tree.class));
+            var actions = toolbar(panel).getActionGroup();
+            var search = Objects.requireNonNull(UIUtil.findComponentOfType(panel, SearchTextField.class));
+            search.setText("missing");
+            toggleFilter(panel, "Errors");
+            assertEquals(3, leaves(tree).size());
+            invoke(action(actions, "No Mods"));
+            assertEquals(List.of("Warnings", "Hints", "Information"), checkedFilters(panel));
+            assertTrue(leaves(tree).isEmpty());
+            panel.refresh();
+            assertTrue(leaves(tree).isEmpty());
+            toggleFilter(panel, "gamma");
+            toggleFilter(panel, "alpha");
+            invoke(action(actions, "Show Directory Tree"));
+            assertEquals(List.of(alpha, gamma), leaves(tree).stream().map(FactorioProblemsModel.Problem::module).toList());
+            assertEquals("scripts (1)", label(tree, 0, 0));
+            assertEquals("scripts (1)", label(tree, 1, 0));
+            toggleFilter(panel, "alpha");
+            assertEquals(List.of("Warnings", "Hints", "Information", "gamma"), checkedFilters(panel));
             assertEquals(1, leaves(tree).size());
-            assertEquals("information", leaves(tree).get(0).message());
-            filter(panel, "Errors and warnings");
-            assertEquals(2, leaves(tree).size());
+            invoke(action(actions, "All Mods"));
+            assertEquals(List.of("Warnings", "Hints", "Information", "alpha", "beta", "gamma"), checkedFilters(panel));
+            assertEquals(3, leaves(tree).size());
+            assertTrue(leaves(tree).stream().allMatch(p -> p.message().equals("Missing argument")));
+            search.setText("");
+            assertEquals(6, leaves(tree).size());
+            assertEquals("scripts (2)", label(tree, 0, 0));
+        } finally { Disposer.dispose(panel); }
+    }
+
+    public void testNewModsFollowAllModsAndRefreshPreservesExplicitChoices() throws Exception {
+        var alpha = new FactorioProblemsModel.Module(root.resolve("alpha"), "alpha");
+        var beta = new FactorioProblemsModel.Module(root.resolve("beta"), "beta");
+        var gamma = new FactorioProblemsModel.Module(root.resolve("gamma"), "gamma");
+        var delta = new FactorioProblemsModel.Module(root.resolve("delta"), "delta");
+        var store = FactorioProblems.get(getProject());
+        store.configure(List.of(alpha));
+        var panel = new FactorioProblemsPanel(getProject());
+        try {
+            var tree = Objects.requireNonNull(UIUtil.findComponentOfType(panel, Tree.class));
+            store.configure(List.of(alpha, beta, gamma));
+            for (var mod : List.of(beta, gamma)) {
+                store.update(store.register(mod), mod, file(mod.name() + "/control.lua"),
+                    List.of(diagnostic("Error", DiagnosticSeverity.Error)), new LSPDiagnosticFeature(), "EmmyLua");
+            }
+            panel.refresh();
+            assertEquals(List.of(beta, gamma), leaves(tree).stream().map(FactorioProblemsModel.Problem::module).toList());
+            toggleFilter(panel, "beta");
+            var all = List.of(alpha, beta, gamma, delta);
+            store.configure(all);
+            store.update(store.register(delta), delta, file("delta/control.lua"),
+                List.of(diagnostic("Error", DiagnosticSeverity.Error)), new LSPDiagnosticFeature(), "EmmyLua");
+            panel.refresh();
+            assertEquals(List.of("Errors", "Warnings", "Hints", "Information", "alpha", "gamma"), checkedFilters(panel));
+            assertEquals(List.of(gamma), leaves(tree).stream().map(FactorioProblemsModel.Problem::module).toList());
+            assertTrue(UIUtil.findComponentsOfType(panel, JLabel.class).stream().anyMatch(label ->
+                label.getText().startsWith("2 of 4 mods · 1 problem · ")));
+
+            store.configure(List.of());
+            panel.refresh();
+            store.configure(all);
+            panel.refresh();
+            assertEquals(List.of("Errors", "Warnings", "Hints", "Information", "alpha", "gamma"), checkedFilters(panel));
+            invoke(action(toolbar(panel).getActionGroup(), "No Mods"));
+            store.configure(List.of());
+            panel.refresh();
+            store.configure(all);
+            panel.refresh();
+            assertEquals(List.of("Errors", "Warnings", "Hints", "Information"), checkedFilters(panel));
+        } finally { Disposer.dispose(panel); }
+    }
+
+    public void testReplacingAnUncheckedModDoesNotDependOnRefreshTiming() throws Exception {
+        var alpha = new FactorioProblemsModel.Module(root.resolve("alpha"), "alpha");
+        var beta = new FactorioProblemsModel.Module(root.resolve("beta"), "beta");
+        var delta = new FactorioProblemsModel.Module(root.resolve("delta"), "delta");
+        var store = FactorioProblems.get(getProject());
+        store.configure(List.of(alpha, beta));
+        var batched = new FactorioProblemsPanel(getProject());
+        var incremental = new FactorioProblemsPanel(getProject());
+        try {
+            toggleFilter(batched, "beta");
+            toggleFilter(incremental, "beta");
+            var staleBeta = action(filters(incremental), "beta");
+            store.configure(List.of(alpha));
+            incremental.refresh();
+            invoke(staleBeta);
+            store.configure(List.of(alpha, delta));
+            for (var mod : List.of(alpha, delta)) {
+                store.update(store.register(mod), mod, file(mod.name() + "/control.lua"),
+                    List.of(diagnostic(mod.name(), DiagnosticSeverity.Error)), new LSPDiagnosticFeature(), "EmmyLua");
+            }
+            for (var panel : List.of(batched, incremental)) {
+                panel.refresh();
+                assertEquals(List.of("Errors", "Warnings", "Hints", "Information", "alpha"), checkedFilters(panel));
+                var tree = Objects.requireNonNull(UIUtil.findComponentOfType(panel, Tree.class));
+                assertEquals(List.of(alpha), leaves(tree).stream().map(FactorioProblemsModel.Problem::module).toList());
+            }
+            toggleFilter(incremental, "delta");
+            var gamma = new FactorioProblemsModel.Module(root.resolve("gamma"), "gamma");
+            store.configure(List.of(alpha, beta, delta, gamma));
+            incremental.refresh();
+            assertEquals(List.of("Errors", "Warnings", "Hints", "Information", "alpha", "delta", "gamma"),
+                checkedFilters(incremental));
+        } finally {
+            Disposer.dispose(incremental);
+            Disposer.dispose(batched);
+        }
+    }
+
+    public void testReturningModKeepsItsSelectionUnlessBulkActionOverridesIt() throws Exception {
+        var alpha = new FactorioProblemsModel.Module(root.resolve("alpha"), "alpha");
+        var beta = new FactorioProblemsModel.Module(root.resolve("beta"), "beta");
+        var both = List.of(alpha, beta);
+        var store = FactorioProblems.get(getProject());
+        store.configure(both);
+        var panel = new FactorioProblemsPanel(getProject());
+        try {
+            var tree = Objects.requireNonNull(UIUtil.findComponentOfType(panel, Tree.class));
+            var actions = toolbar(panel).getActionGroup();
+            toggleFilter(panel, "beta");
+            store.configure(List.of(beta));
+            panel.refresh();
+            assertTrue(tree.getEmptyText().getText().startsWith("No mods selected"));
+            assertTrue(UIUtil.findComponentsOfType(panel, JLabel.class).stream().anyMatch(label ->
+                label.getText().startsWith("No mods · ")));
+            store.configure(both);
+            for (var mod : both) {
+                store.update(store.register(mod), mod, file(mod.name() + "/control.lua"),
+                    List.of(diagnostic(mod.name(), DiagnosticSeverity.Error)), new LSPDiagnosticFeature(), "EmmyLua");
+            }
+            panel.refresh();
+            assertEquals(List.of(alpha), leaves(tree).stream().map(FactorioProblemsModel.Problem::module).toList());
+
+            store.configure(List.of(beta));
+            panel.refresh();
+            invoke(action(actions, "No Mods"));
+            store.configure(both);
+            panel.refresh();
+            assertEquals(List.of("Errors", "Warnings", "Hints", "Information"), checkedFilters(panel));
+            store.configure(List.of(alpha));
+            panel.refresh();
+            invoke(action(actions, "All Mods"));
+            store.configure(both);
+            panel.refresh();
+            assertEquals(List.of("Errors", "Warnings", "Hints", "Information", "alpha", "beta"), checkedFilters(panel));
         } finally { Disposer.dispose(panel); }
     }
 
@@ -253,7 +451,7 @@ public class FactorioProblemsTest extends HeavyPlatformTestCase {
             assertEquals("events.lua (1)", label(tree, 0, 0, 1));
             if (!java.awt.GraphicsEnvironment.isHeadless()) preview(panel, "factorio-problems-tree.png");
 
-            filter(panel, "Warnings");
+            toggleFilter(panel, "Errors");
             assertEquals("scripts (2)", label(tree, 0, 0));
             assertEquals("ui (1)", label(tree, 0, 0, 0));
             assertEquals(2, leaves(tree).size());
@@ -262,7 +460,7 @@ public class FactorioProblemsTest extends HeavyPlatformTestCase {
             assertEquals("scripts (1)", label(tree, 0, 0));
             assertEquals(1, leaves(tree).size());
             search.setText("");
-            filter(panel, "All severities");
+            toggleFilter(panel, "Errors");
             store.update(owner, alpha, nested, List.of(warning), feature, "EmmyLua");
             panel.refresh();
             assertTrue(tree.isExpanded(path(tree, 0, 0)));
@@ -275,9 +473,11 @@ public class FactorioProblemsTest extends HeavyPlatformTestCase {
             assertTrue(label(tree, 0).startsWith("alpha  3 problems"));
             invoke(action(actions, "Expand All"));
             assertTrue(tree.isExpanded(path(tree, 0, 0, 0, 0)));
-            filter(panel, "alpha");
+            toggleFilter(panel, "beta");
             store.configure(List.of(beta));
             panel.refresh();
+            assertTrue(leaves(tree).isEmpty());
+            toggleFilter(panel, "beta");
             assertEquals(List.of(beta), leaves(tree).stream().map(FactorioProblemsModel.Problem::module).toList());
         } finally { Disposer.dispose(panel); }
     }
@@ -296,7 +496,7 @@ public class FactorioProblemsTest extends HeavyPlatformTestCase {
         var panel = new FactorioProblemsPanel(getProject());
         try {
             var tree = Objects.requireNonNull(UIUtil.findComponentOfType(panel, Tree.class));
-            filter(panel, "before");
+            toggleFilter(panel, "other");
             assertEquals(1, leaves(tree).size());
             var renamed = new FactorioProblemsModel.Module(mod.root(), "renamed_mod");
             store.configure(List.of(renamed, other));
@@ -308,9 +508,10 @@ public class FactorioProblemsTest extends HeavyPlatformTestCase {
             panel.refresh();
             assertEquals(1, leaves(tree).size());
             assertEquals(renamed, leaves(tree).getFirst().module());
-            filter(panel, "All modules");
+            invoke(action(toolbar(panel).getActionGroup(), "All Mods"));
             assertEquals(2, leaves(tree).size());
-            filter(panel, "renamed_mod");
+            invoke(action(toolbar(panel).getActionGroup(), "No Mods"));
+            toggleFilter(panel, "renamed_mod");
             invoke(action(toolbar(panel).getActionGroup(), "Show Directory Tree"));
             assertEquals(1, leaves(tree).size());
             assertEquals("control.lua (1)", label(tree, 0, 0));
