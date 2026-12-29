@@ -1,19 +1,25 @@
-# Factorio Problems — 0.8.6-dev
+# Factorio Problems
 
 Open **View → Tool Windows → Problems**, then choose **Factorio**.
 The tab combines the diagnostics received by FDE's per-module EmmyLua and FMTK
 locale/changelog services. It does not collect unrelated default-server reports,
 Factorio API library diagnostics or other projects' results.
 
-Choose **All modules** or one module, select a severity filter, and optionally
-filter by text (message, file, module, source or diagnostic code). Results are
-grouped by module and relative file path. Each module heading shows its problem,
-error, warning, information and hint counts, matching the active filters.
-Information and Hints have dedicated filters (added in 0.8.6-dev); All severities
-includes all four categories.
-Each message shows its source, code,
-line and column. Double-click or press Enter/F4 to open its exact location.
-Expand/collapse controls operate on the whole tree.
+Open **Filter Problems** (the eye on the left) to choose a module and a severity.
+Choose **All modules** and **All severities** to include errors, warnings,
+information and hints from every module. The search field matches the message,
+file path, module, source or diagnostic code.
+
+By default, each module lists files by relative path. Toggle **Show Directory
+Tree** on the left to group those files by folder. FDE remembers the layout
+for this project. Each folder count includes all matching problems in its
+subfolders. For example, if one file has two warnings and another has one,
+their collapsed parent folder shows **(3)** with **Warnings** selected.
+Module headings break down the matching problems by severity.
+
+Use **Expand All** or **Collapse All** to change the whole tree. Each message
+shows its source, code, line and column. Double-click it or press Enter or F4
+to open its exact location.
 
 Opening the Factorio tab starts Lua and locale/changelog services for **all
 configured modules**, including modules without open files. **Start services**

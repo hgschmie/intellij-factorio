@@ -3,12 +3,16 @@ package de.softwareforge.factorio;
 import com.intellij.analysis.problemsView.toolWindow.ProblemsViewPanelProvider;
 import com.intellij.analysis.problemsView.toolWindow.ProblemsViewTab;
 import com.intellij.icons.AllIcons;
+import com.intellij.ide.CommonActionsManager;
+import com.intellij.ide.DefaultTreeExpander;
+import com.intellij.ide.util.PropertiesComponent;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.*;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.fileEditor.OpenFileDescriptor;
+import com.intellij.openapi.project.DumbAware;
+import com.intellij.openapi.project.DumbAwareToggleAction;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.ui.ComboBox;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.wm.ToolWindowId;
 import com.intellij.openapi.wm.ToolWindowManager;
@@ -25,17 +29,22 @@ import java.awt.event.*;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntPredicate;
 import javax.swing.*;
 import javax.swing.tree.*;
 
 /** Project-wide FDE diagnostics inside the existing IntelliJ Problems window. */
 public final class FactorioProblemsPanel extends JPanel implements ProblemsViewTab, Disposable, UiDataProvider {
     public static final String TAB_ID="SoftwareforgeFactorioProblems";
+    private static final String SHOW_TREE = TAB_ID + ".showDirectoryTree";
     private final Project project;
     private final FactorioProblems problems;
     private final Tree tree=new Tree(new DefaultMutableTreeNode());
-    private final ComboBox<Choice> modules=new ComboBox<>();
-    private final ComboBox<String> severity=new ComboBox<>(new String[]{"All severities","Errors and warnings","Errors","Warnings","Information","Hints"});
+    private List<FactorioProblemsModel.Module> modules = List.of();
+    private Path moduleFilter;
+    private Severity severity = Severity.ALL;
+    private boolean showTree;
     private final SearchTextField search=new SearchTextField();
     private final JBLabel summary=new JBLabel();
     private final JButton start=new JButton("Start services");
@@ -44,38 +53,48 @@ public final class FactorioProblemsPanel extends JPanel implements ProblemsViewT
     private boolean selected;
     private boolean visible=true;
     private boolean disposed;
-    private record Choice(Path root, String label) { @Override public String toString(){return label;} }
     private record ModuleGroup(FactorioProblemsModel.Module module, int count, long errors, long warnings, long information, long hints) {}
+    private record FolderGroup(Path path, int count) {}
     private record FileGroup(Path path, String label, int count) {}
+
+    private enum Severity {
+        ALL("All severities", level -> true),
+        ERRORS_AND_WARNINGS("Errors and warnings", level -> level <= 2),
+        ERRORS("Errors", level -> level == 1),
+        WARNINGS("Warnings", level -> level == 2),
+        INFORMATION("Information", level -> level == 3),
+        HINTS("Hints", level -> level == 4);
+
+        final String label;
+        final IntPredicate matches;
+
+        Severity(String label, IntPredicate matches) {
+            this.label = label;
+            this.matches = matches;
+        }
+    }
 
     public FactorioProblemsPanel(Project project) {
         super(new BorderLayout());
         this.project=project; problems=FactorioProblems.get(project);
-        var filters=new JPanel(new FlowLayout(FlowLayout.LEFT,JBUI.scale(8),JBUI.scale(4)));
-        filters.add(new JBLabel("Module:")); filters.add(modules); filters.add(severity);
+        showTree = PropertiesComponent.getInstance(project).getBoolean(SHOW_TREE);
+        add(createToolbar(), BorderLayout.WEST);
         start.setToolTipText("Start services for all modules and keep them running for this project session; reuse servers already running");
         start.addActionListener(e->FactorioServerManager.get(project).startServices());
-        filters.add(start);
-        var expand=new JButton(AllIcons.Actions.Expandall);
-        expand.setToolTipText("Expand all");expand.getAccessibleContext().setAccessibleName("Expand all");
-        expand.addActionListener(e->{for(int row=0;row<tree.getRowCount();row++)tree.expandRow(row);});
-        var collapse=new JButton(AllIcons.Actions.Collapseall);
-        collapse.setToolTipText("Collapse all");collapse.getAccessibleContext().setAccessibleName("Collapse all");
-        collapse.addActionListener(e->{for(int row=tree.getRowCount()-1;row>=0;row--)tree.collapseRow(row);});
-        filters.add(expand);filters.add(collapse);
-        modules.getAccessibleContext().setAccessibleName("Factorio module");
-        severity.getAccessibleContext().setAccessibleName("Problem severity");
         search.getTextEditor().getEmptyText().setText("Filter problems");
         search.getTextEditor().getAccessibleContext().setAccessibleName("Filter Factorio problems");
-        var toolbar=new JPanel(new BorderLayout()); toolbar.add(filters,BorderLayout.WEST); toolbar.add(search,BorderLayout.CENTER);
-        toolbar.setBorder(JBUI.Borders.emptyRight(8)); add(toolbar,BorderLayout.NORTH);
+        var body = new JPanel(new BorderLayout());
+        add(body, BorderLayout.CENTER);
+        var header = new JPanel(new BorderLayout(JBUI.scale(8), 0));
+        header.setBorder(JBUI.Borders.empty(4, 8));
+        header.add(search, BorderLayout.CENTER);
+        header.add(start, BorderLayout.EAST);
+        body.add(header, BorderLayout.NORTH);
         tree.setRootVisible(false); tree.setShowsRootHandles(true);
         tree.setCellRenderer(new Renderer()); tree.setRowHeight(0);
         ToolTipManager.sharedInstance().registerComponent(tree);
-        add(new JBScrollPane(tree),BorderLayout.CENTER);
-        summary.setBorder(JBUI.Borders.empty(4,8)); add(summary,BorderLayout.SOUTH);
-        modules.addActionListener(e->{if(!rebuilding) refresh();});
-        severity.addActionListener(e->refresh());
+        body.add(new JBScrollPane(tree),BorderLayout.CENTER);
+        summary.setBorder(JBUI.Borders.empty(4,8)); body.add(summary,BorderLayout.SOUTH);
         search.addDocumentListener(new com.intellij.ui.DocumentAdapter() {
             @Override protected void textChanged(javax.swing.event.DocumentEvent e) { refresh(); }
         });
@@ -90,6 +109,68 @@ public final class FactorioProblemsPanel extends JPanel implements ProblemsViewT
         problems.listen(this,()->{if(selected && visible)refresh();});
         refresh();
     }
+
+    private JComponent createToolbar() {
+        var actions = new DefaultActionGroup();
+        actions.add(new Filters());
+        actions.add(new DumbAwareToggleAction("Show Directory Tree",
+            "Group files by folder within each module", AllIcons.Actions.ShowAsTree) {
+            @Override public ActionUpdateThread getActionUpdateThread() { return ActionUpdateThread.EDT; }
+            @Override public boolean isSelected(AnActionEvent e) { return showTree; }
+            @Override public void setSelected(AnActionEvent e, boolean state) {
+                showTree = state;
+                PropertiesComponent.getInstance(project).setValue(SHOW_TREE, state, false);
+                refresh();
+            }
+        });
+        actions.addSeparator();
+        var common = CommonActionsManager.getInstance();
+        var expander = new DefaultTreeExpander(tree);
+        actions.add(common.createExpandAllAction(expander, tree));
+        actions.add(common.createCollapseAllAction(expander, tree));
+        var toolbar = ActionManager.getInstance().createActionToolbar(ActionPlaces.PROBLEMS_VIEW_TOOLBAR, actions, false);
+        toolbar.setTargetComponent(tree);
+        return toolbar.getComponent();
+    }
+
+    private final class Filters extends ActionGroup implements DumbAware {
+        Filters() {
+            super("Filter Problems", "Filter by severity or module", AllIcons.Actions.GroupBy);
+            setPopup(true);
+        }
+
+        @Override public ActionUpdateThread getActionUpdateThread() { return ActionUpdateThread.EDT; }
+
+        @Override public AnAction[] getChildren(AnActionEvent e) {
+            var items = new ArrayList<AnAction>();
+            items.add(Separator.create("Severity"));
+            for (var option : Severity.values()) {
+                items.add(choice(option.label, () -> severity == option, () -> severity = option));
+            }
+            items.add(Separator.create("Module"));
+            items.add(choice("All modules", () -> moduleFilter == null, () -> moduleFilter = null));
+            for (var module : modules) {
+                items.add(choice(module.name(), () -> module.root().equals(moduleFilter), () -> moduleFilter = module.root()));
+            }
+            return items.toArray(AnAction[]::new);
+        }
+
+        private AnAction choice(String label, BooleanSupplier selected, Runnable select) {
+            var action = new DumbAwareToggleAction() {
+                @Override public ActionUpdateThread getActionUpdateThread() { return ActionUpdateThread.EDT; }
+                @Override public boolean isSelected(AnActionEvent e) { return selected.getAsBoolean(); }
+                @Override public void setSelected(AnActionEvent e, boolean state) {
+                    if (!state) return;
+                    select.run();
+                    refresh();
+                }
+            };
+            // Underscores in module names are literal, not menu mnemonics.
+            action.getTemplatePresentation().setText(label, false);
+            return action;
+        }
+    }
+
     @Override public String getName(int count) { return "Factorio"; }
     @Override public String getTabId() { return TAB_ID; }
 
@@ -117,18 +198,12 @@ public final class FactorioProblemsPanel extends JPanel implements ProblemsViewT
         try {
             var snapshot=problems.snapshot();
             start.setEnabled(!snapshot.modules().isEmpty() && FactorioSettings.servicesEnabled(project));
-            Path chosen=modules.getSelectedItem() instanceof Choice choice?choice.root():null;
-            modules.removeAllItems(); modules.addItem(new Choice(null,"All modules"));
-            for(var module:snapshot.modules()) {
-                var choice=new Choice(module.root(),module.name()); modules.addItem(choice);
-                if(module.root().equals(chosen))modules.setSelectedItem(choice);
-            }
-            chosen=((Choice)Objects.requireNonNull(modules.getSelectedItem())).root();
-            Path filterRoot=chosen;
+            modules = snapshot.modules();
+            var selectedModule = modules.stream().filter(m -> m.root().equals(moduleFilter)).findFirst().orElse(null);
+            if (selectedModule == null) moduleFilter = null;
             String query=search.getText().trim().toLowerCase(Locale.ROOT);
-            int level=severity.getSelectedIndex();
-            var visible=snapshot.problems().stream().filter(p->filterRoot==null || p.module().root().equals(filterRoot))
-                .filter(p->level==0 || level==1 && p.severity()<=2 || level==2 && p.severity()==1 || level==3 && p.severity()==2 || level==4 && p.severity()==3 || level==5 && p.severity()==4)
+            var visible=snapshot.problems().stream().filter(p -> moduleFilter == null || p.module().root().equals(moduleFilter))
+                .filter(p -> severity.matches.test(p.severity()))
                 .filter(p->query.isEmpty() || (p.message()+" "+p.source()+" "+p.code()+" "+p.file()+" "+p.module().name()).toLowerCase(Locale.ROOT).contains(query)).toList();
             var expanded=new HashSet<Object>();
             var previousRoot=(DefaultMutableTreeNode)tree.getModel().getRoot();
@@ -143,13 +218,7 @@ public final class FactorioProblemsPanel extends JPanel implements ProblemsViewT
                     entries.stream().filter(p->p.severity()==1).count(),entries.stream().filter(p->p.severity()==2).count(),
                     entries.stream().filter(p->p.severity()==3).count(),entries.stream().filter(p->p.severity()==4).count()));
                 root.add(moduleNode);
-                var files=new LinkedHashMap<Path,List<FactorioProblemsModel.Problem>>();
-                for(var entry:entries)files.computeIfAbsent(entry.file(),p->new ArrayList<>()).add(entry);
-                for(var entry:files.entrySet()) {
-                    var fileNode=new DefaultMutableTreeNode(new FileGroup(entry.getKey(),module.root().relativize(entry.getKey()).toString(),entry.getValue().size()));
-                    moduleNode.add(fileNode);
-                    for(var problem:entry.getValue())fileNode.add(new DefaultMutableTreeNode(problem));
-                }
+                addFiles(moduleNode, module.root(), entries);
             }
             tree.setModel(new DefaultTreeModel(root));
             var nodes=root.depthFirstEnumeration();
@@ -163,18 +232,49 @@ public final class FactorioProblemsPanel extends JPanel implements ProblemsViewT
             long warnings=visible.stream().filter(p->p.severity()==2).count();
             long information=visible.stream().filter(p->p.severity()==3).count();
             long hints=visible.stream().filter(p->p.severity()==4).count();
-            summary.setText(summary(visible.size(),errors,warnings,information,hints));
+            String scope = selectedModule == null ? "" : selectedModule.name() + " · ";
+            if (severity != Severity.ALL) scope += severity.label + " · ";
+            summary.setText(scope + summary(visible.size(),errors,warnings,information,hints));
             summary.setToolTipText("Latest diagnostics received from Lua and locale/changelog services, including closed files. This view does not run an additional analysis.");
             if(content!=null)content.setDisplayName("Factorio"+(snapshot.problems().isEmpty()?"":" ("+snapshot.problems().size()+")"));
         } finally { rebuilding=false; }
     }
+
+    private void addFiles(DefaultMutableTreeNode parent, Path directory, List<FactorioProblemsModel.Problem> entries) {
+        var folders = new LinkedHashMap<Path, List<FactorioProblemsModel.Problem>>();
+        var files = new LinkedHashMap<Path, List<FactorioProblemsModel.Problem>>();
+        for (var entry : entries) {
+            Path file = entry.file();
+            if (showTree && file.getNameCount() > directory.getNameCount() + 1) {
+                Path folder = directory.resolve(file.getName(directory.getNameCount()));
+                folders.computeIfAbsent(folder, ignored -> new ArrayList<>()).add(entry);
+            } else {
+                files.computeIfAbsent(file, ignored -> new ArrayList<>()).add(entry);
+            }
+        }
+        // Each folder receives all matching diagnostics below it, including those in deeper folders.
+        folders.forEach((folder, problems) -> {
+            var node = new DefaultMutableTreeNode(new FolderGroup(folder, problems.size()));
+            parent.add(node);
+            addFiles(node, folder, problems);
+        });
+        files.forEach((file, problems) -> {
+            var node = new DefaultMutableTreeNode(new FileGroup(file, directory.relativize(file).toString(), problems.size()));
+            parent.add(node);
+            for (var problem : problems) node.add(new DefaultMutableTreeNode(problem));
+        });
+    }
+
     private static String count(long count,String noun) { return count+" "+noun+(count==1?"":"s"); }
     private static String summary(long total,long errors,long warnings,long information,long hints) {
         return count(total,"problem")+" · "+count(errors,"error")+" · "+count(warnings,"warning")+" · "+information+" information · "+count(hints,"hint");
     }
     private static Object key(DefaultMutableTreeNode node) {
         Object value=node.getUserObject();
-        return value instanceof ModuleGroup group?group.module().root():value instanceof FileGroup file?file.path():value;
+        if (value instanceof ModuleGroup group) return group.module().root();
+        if (value instanceof FolderGroup folder) return folder.path();
+        if (value instanceof FileGroup file) return file.path();
+        return value;
     }
     private OpenFileDescriptor descriptor() {
         if(!(tree.getLastSelectedPathComponent() instanceof DefaultMutableTreeNode node))return null;
@@ -199,6 +299,12 @@ public final class FactorioProblemsPanel extends JPanel implements ProblemsViewT
                 setIcon(FactorioIcons.FACTORIO); append(group.module().name(),SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES);
                 append("  "+summary(group.count(),group.errors(),group.warnings(),group.information(),group.hints()),SimpleTextAttributes.GRAYED_ATTRIBUTES);
                 setToolTipText(group.module().root().toString());
+            }
+            else if (item instanceof FolderGroup folder) {
+                setIcon(AllIcons.Nodes.Folder);
+                append(folder.path().getFileName().toString());
+                append(" (" + folder.count() + ")", SimpleTextAttributes.GRAYED_ATTRIBUTES);
+                setToolTipText(folder.path().toString());
             }
             else if(item instanceof FileGroup file) { setIcon(AllIcons.FileTypes.Any_type); append(file.label()); append(" ("+file.count()+")",SimpleTextAttributes.GRAYED_ATTRIBUTES); setToolTipText(file.path().toString()); }
             else if(item instanceof FactorioProblemsModel.Problem p) {
