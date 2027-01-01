@@ -11,7 +11,7 @@ out=${2:?expected new absolute output directory}
     echo 'Expected a full commit ID in the analyzer repository' >&2
     exit 1
 }
-[[ $(rustc --version) == 'rustc 1.100.1 '* ]] || { echo 'Expected Rust 1.100.1' >&2; exit 1; }
+[[ $(rustc --version) == 'rustc 1.101.0 '* ]] || { echo 'Expected Rust 1.101.0' >&2; exit 1; }
 
 # Cargo caches are shared across runs. Never use their contents as the source tree.
 cache=${FDE_CARGO_CACHE:-"$workspace/dev/cache/fde-analyzers"}
@@ -49,7 +49,7 @@ linux() {
     mkdir -p "$cache/linux/$arch"
     docker run --rm -i --platform "linux/$arch" -v "$cache/linux/$arch:/cache" \
         -v "$out/linux-$folder:/output" -e CARGO_HOME=/cache/cargo -e CARGO_TARGET_DIR=/cache/target \
-        -e RUSTUP_TOOLCHAIN=1.100.1 -e SOURCE_DATE_EPOCH "rust@sha256:$image" bash -euc '
+        -e RUSTUP_TOOLCHAIN=1.101.0 -e SOURCE_DATE_EPOCH "rust@sha256:$image" bash -euc '
         mkdir /src && cd /src && tar -xmf -
         cmake=cmake-3.31.6-linux-$1
         if [ ! -x "/cache/$cmake/bin/cmake" ]; then
@@ -72,9 +72,9 @@ windows() {
         messense/cargo-xwin@sha256:a1bace76785ef936d6d9622b1f05d64705c2e262f8da15d8510df6ebdb00c4e3 -ec '
         export PATH=/usr/local/cargo/bin:$PATH
         mkdir /src && cd /src && tar -xmf -
-        rustup toolchain install 1.100.1 --no-self-update --profile minimal \
+        rustup toolchain install 1.101.0 --no-self-update --profile minimal \
             --target x86_64-pc-windows-msvc --target aarch64-pc-windows-msvc
-        export RUSTUP_TOOLCHAIN=1.100.1 CARGO_HOME=/cache/cargo
+        export RUSTUP_TOOLCHAIN=1.101.0 CARGO_HOME=/cache/cargo
         # The plugin does not ship PDBs. Omit the per-link CodeView identifier.
         for cpu in x86_64 aarch64; do
             cargo xwin rustc --locked --release --target "$cpu-pc-windows-msvc" \
@@ -87,9 +87,9 @@ windows() {
 
 mac aarch64-apple-darwin arm64 & native=$!
 mac x86_64-apple-darwin x64 & intel=$!
-linux amd64 x64 x86_64 544d4010f765adba2f996d292a7c7e17ba6e980e9e55752568d861fa292bd601 \
+linux amd64 x64 x86_64 09ae79af6464551505336fd6339fc5bfb5219bfac2ce6e744c4ddd11ab01ea6f \
     5a1133ff103c71eb5120e2cc3de922733e7d8a26a98ae716397e8676adb367bf & amd64=$!
-linux arm64 arm64 aarch64 6757e19ce30d85d3a0bcbdcbdd629812e31e1ccc6e19a996e04a30777df51a8a \
+linux arm64 arm64 aarch64 6a95e4eeb07e591f7f06854107c1a03023ed8f6ee4dc1cb6135beecbe5362f2f \
     b4cc788d63112b2749b40627e719eb5d3b8ed8f00c36d77189f4019cfe64bc9e & arm64=$!
 windows & win=$!
 failed=0

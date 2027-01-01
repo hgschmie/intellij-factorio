@@ -12,7 +12,7 @@ The scripts use the workspace Gradle cache offline. Prepare the dependencies as
 described in [Build](../README.md#build), including `bash scripts/build-lsp4ij.sh`.
 The local FMTK repository must contain the commit in `toolkit.lock`.
 
-A fresh companion also needs Docker, Homebrew Rust 1.100.1 with rust-src, the
+A fresh companion also needs Docker, Homebrew Rust 1.101.0 with rust-src, the
 analyzer commit in the local repository and the patched EmmyLua2 checkout.
 Use `--emmy-source PATH` if it is outside the standard worktree directory.
 Keep the downloaded debugger and stock analyzer archives in that checkout's

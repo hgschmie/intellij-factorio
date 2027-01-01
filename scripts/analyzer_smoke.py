@@ -9,8 +9,8 @@ from plugin_artifacts import EMMY, PLATFORMS, ROOT, digest, require
 
 # Same Linux runtimes as build-analyzers.sh. The Wine images are prepared locally.
 LINUX_IMAGES = {
-    "arm64": "rust@sha256:6757e19ce30d85d3a0bcbdcbdd629812e31e1ccc6e19a996e04a30777df51a8a",
-    "amd64": "rust@sha256:544d4010f765adba2f996d292a7c7e17ba6e980e9e55752568d861fa292bd601",
+    "arm64": "rust@sha256:6a95e4eeb07e591f7f06854107c1a03023ed8f6ee4dc1cb6135beecbe5362f2f",
+    "amd64": "rust@sha256:09ae79af6464551505336fd6339fc5bfb5219bfac2ce6e744c4ddd11ab01ea6f",
 }
 
 
