@@ -241,9 +241,11 @@ public final class FactorioServerManager implements Disposable {
     }
     public void startServices() { onEdt(this::startServicesOnEdt); }
     private synchronized void startServicesOnEdt() {
-        if(disposed || project.isDisposed() || !FactorioSettings.servicesEnabled(project))return;
-        projectDiagnosticsRequested=true;
-        queueServices(List.copyOf(definitions.values()),false);
+        if (disposed || project.isDisposed() || !FactorioSettings.canRequestServices(project)) return;
+        // IntelliJ can restore the Problems tab before Automatic mode discovers any mods.
+        // configureOnEdt honors this request as each module becomes available.
+        projectDiagnosticsRequested = true;
+        if (!definitions.isEmpty()) queueServices(List.copyOf(definitions.values()), false);
     }
     private void queueServices(List<Definition> requested,boolean restart) {
         if(disposed)return;

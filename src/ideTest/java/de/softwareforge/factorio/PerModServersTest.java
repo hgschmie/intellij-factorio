@@ -2,6 +2,8 @@ package de.softwareforge.factorio;
 
 import com.cppcxy.ide.lsp.EmmyLuaServerRouting;
 import com.google.gson.JsonObject;
+import com.intellij.analysis.problemsView.toolWindow.ProblemsView;
+import com.intellij.analysis.problemsView.toolWindow.ProblemsViewState;
 import com.intellij.notification.Notification;
 import com.intellij.notification.Notifications;
 import com.intellij.openapi.application.ReadAction;
@@ -11,6 +13,10 @@ import com.intellij.openapi.fileEditor.TextEditor;
 import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider;
 import com.intellij.openapi.fileTypes.FileTypeManager;
 import com.intellij.openapi.fileTypes.PlainTextFileType;
+import com.intellij.openapi.util.Disposer;
+import com.intellij.openapi.wm.RegisterToolWindowTask;
+import com.intellij.openapi.wm.ToolWindowId;
+import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.psi.PsiManager;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -25,6 +31,7 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
 
 /** Exercises the registered definitions, real child processes, and workspace boundaries. */
 public class PerModServersTest extends HeavyPlatformTestCase {
@@ -1124,6 +1131,60 @@ public class PerModServersTest extends HeavyPlatformTestCase {
                 assertEquals(processes,services.stream().map(LanguageServerWrapper::getCurrentProcessId).toList());
             } finally { preview.dispose(); }
         } finally { unattached.dispose(); }
+    }
+
+    public void testRestoredProblemsTabStartsServicesAfterAutomaticModDiscovery() throws Exception {
+        var project = getProject();
+        FactorioSettings.get(project).serviceMode = "AUTO";
+        var windows = ToolWindowManager.getInstance(project);
+        var window = windows.registerToolWindow(RegisterToolWindowTask.notClosable(ToolWindowId.PROBLEMS_VIEW));
+        Disposer.register(getTestRootDisposable(), () -> windows.unregisterToolWindow(ToolWindowId.PROBLEMS_VIEW));
+        ProblemsViewState.getInstance(project).setSelectedTabId(FactorioProblemsPanel.TAB_ID);
+        new ProblemsView().createToolWindowContent(project, window);
+        var tabs = window.getContentManager();
+        eventually(() -> tabs.getSelectedContent() != null
+            && tabs.getSelectedContent().getComponent() instanceof FactorioProblemsPanel);
+        assertEmpty(FactorioModules.get(project).mods());
+        assertFalse(FactorioSettings.servicesEnabled(project));
+
+        Path a = mod("earlyalpha", "value"), b = mod("earlybeta", "value");
+        Files.writeString(a.resolve("control.lua"), "return MissingAlphaGlobal\n");
+        Files.writeString(b.resolve("control.lua"), "return MissingBetaGlobal\n");
+        attach(List.of(a, b));
+        FactorioModules.get(project).reconcile();
+
+        var store = FactorioProblems.get(project);
+        eventually(() -> store.snapshot().modules().size() == 2);
+        var expectedFiles = Set.of(a.resolve("control.lua"), b.resolve("control.lua"));
+        eventually(() -> store.snapshot().problems().stream()
+            .filter(p -> p.code().equals("undefined-global"))
+            .map(p -> p.file()).collect(Collectors.toSet()).equals(expectedFiles));
+        var accessor = LanguageServiceAccessor.getInstance(project);
+        eventually(() -> accessor.getStartedServers().stream()
+            .filter(s -> s.getServerDefinition().getId().startsWith("de.softwareforge.factorio.")
+                && s.getServerStatus() == ServerStatus.started).count() == 4);
+        assertEmpty(com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).getOpenFiles());
+    }
+
+    public void testDisabledRequestDoesNotStartServicesWhenAutomaticModeIsEnabledLater() throws Exception {
+        var project = getProject();
+        var manager = FactorioServerManager.get(project);
+        FactorioSettings.get(project).serviceMode = "DISABLED";
+        manager.startServices();
+
+        Path root = mod("lazy", "value");
+        attach(List.of(root));
+        FactorioSettings.get(project).serviceMode = "AUTO";
+        manager.configure(List.of(scope(root, List.of())));
+        String id = manager.luaServer(root.resolve("control.lua"));
+        var definition = LanguageServersRegistry.getInstance().getServerDefinition(id);
+        assertTrue(definition.isEnabled(project));
+        var features = definition.createClientFeatures();
+        try {
+            assertFalse(features.keepServerAlive());
+        } finally {
+            features.dispose();
+        }
     }
 
     public void testProblemsStartAllServicesWithoutEditorsAndKeepClosedFiles() throws Exception {

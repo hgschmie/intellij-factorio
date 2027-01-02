@@ -23,10 +23,17 @@ public final class FactorioSettings implements PersistentStateComponent<Factorio
     }
     private Data data = fresh();
     private static Data fresh() { var d=new Data(); d.schemaVersion=1; return d; }
-    public static boolean servicesEnabled(Project p) {
+    static boolean canRequestServices(Project project) {
+        return servicesEnabled(project, true);
+    }
+    public static boolean servicesEnabled(Project project) {
+        return servicesEnabled(project, false);
+    }
+    private static boolean servicesEnabled(Project project, boolean allowPendingDiscovery) {
         if (FactorioCompatibility.problem() != null) return false;
-        var s=get(p);
-        return "ENABLED".equals(s.serviceMode) || ("AUTO".equals(s.serviceMode) && !FactorioModules.get(p).mods().isEmpty());
+        String mode = get(project).serviceMode;
+        return "ENABLED".equals(mode)
+            || ("AUTO".equals(mode) && (allowPendingDiscovery || !FactorioModules.get(project).mods().isEmpty()));
     }
     public static Data get(Project project) { return project.getService(FactorioSettings.class).getState(); }
     @Override public @NotNull Data getState() { return data; }
